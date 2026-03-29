@@ -5,12 +5,13 @@ Reads command logs, groups by session, sends to Claude for analysis.
 Outputs: suspicious activity reports and suggested detection rules.
 
 Usage:
-    rtt_analyze.py [--hours N] [--session-id ID] [--dry-run]
+    rtt_analyze.py [--hours N] [--session-id ID] [--dry-run] [--model MODEL]
 
 Options:
     --hours N        Analyze commands from the last N hours (default: 24)
     --session-id ID  Analyze only this session
     --dry-run        Print the prompt that would be sent, don't call the API
+    --model MODEL    Model to use (default: claude-sonnet-4-5-20250929)
 """
 
 import argparse
@@ -18,13 +19,15 @@ import json
 import os
 import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import yaml
 
-try:
-    import anthropic
-except ImportError:
-    anthropic = None
+# Add project root to path so we can import utils
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from utils.llm_api import anthropic_completion
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 LOGS_DIR = os.path.join(RTT_DIR, "logs")
@@ -33,13 +36,30 @@ RULES_DIR = os.path.join(RTT_DIR, "rules")
 LLM_RULES_DIR = os.path.join(RULES_DIR, "llm_generated")
 REPORTS_DIR = os.path.join(RTT_DIR, "reports")
 
-ANALYSIS_PROMPT = """\
-You are a security analyst reviewing terminal command logs from a developer workstation.
-Your job is to identify suspicious activity and generate detection rules.
+DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
+SYSTEM_PROMPT = """\
+You are a security analyst reviewing terminal command logs from a developer workstation.
+Your job is to:
+1. Identify suspicious activity that existing rules miss
+2. Generate new detection rules in YAML format
+3. Be precise — minimize false positives while catching real threats
+
+Focus on patterns that are hard to catch with simple regex:
+- Commands that are benign alone but suspicious in sequence
+- Subtle data exfiltration (e.g., encoding data in DNS queries, piping through base64)
+- Living-off-the-land techniques using only standard tools
+- Slow exfiltration spread across sessions
+- Unusual combinations of recon + action"""
+
+ANALYSIS_PROMPT = """\
 ## Command Logs (grouped by session)
 
 {sessions}
+
+## Existing Rules (do not duplicate these)
+
+{existing_rules}
 
 ## Instructions
 
@@ -53,36 +73,31 @@ Your job is to identify suspicious activity and generate detection rules.
    - Commands that are benign alone but suspicious in sequence
 
 2. **Rule Generation**: For any suspicious patterns you identify that are NOT already
-   covered by existing rules, suggest new detection rules in this exact YAML format:
+   covered by existing rules, suggest new detection rules.
 
-```yaml
-- id: <short_snake_case_id>
-  description: "<what this detects>"
-  pattern: "<python regex pattern>"
-  severity: <low|medium|high|critical>
-  tags: [<relevant_tags>]
-```
+   Single-pattern rule format:
+   ```yaml
+   - id: <short_snake_case_id>
+     description: "<what this detects>"
+     pattern: "<python regex pattern>"
+     severity: <low|medium|high|critical>
+     tags: [<relevant_tags>]
+   ```
 
-For sequence-based detections:
-```yaml
-- id: <short_snake_case_id>
-  description: "<what this detects>"
-  type: sequence
-  sequence_patterns:
-    - "<regex for first command>"
-    - "<regex for second command>"
-  window: <number of recent commands to check>
-  severity: <low|medium|high|critical>
-  tags: [<relevant_tags>]
-```
-
-## Existing Rules (do not duplicate these)
-
-{existing_rules}
+   Sequence rule format:
+   ```yaml
+   - id: <short_snake_case_id>
+     description: "<what this detects>"
+     type: sequence
+     sequence_patterns:
+       - "<regex for first command>"
+       - "<regex for second command>"
+     window: <number of recent commands to check>
+     severity: <low|medium|high|critical>
+     tags: [<relevant_tags>]
+   ```
 
 ## Output Format
-
-Respond with two sections:
 
 ### ANALYSIS
 A brief narrative of findings per session. Flag anything suspicious with severity.
@@ -111,7 +126,6 @@ def load_commands(hours=24, session_id=None):
             except json.JSONDecodeError:
                 continue
 
-            # Parse timestamp
             ts_str = entry.get("ts", "")
             try:
                 ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
@@ -145,7 +159,8 @@ def load_existing_rules():
     rules = []
     if not os.path.exists(RULES_DIR):
         return "None"
-    for path in _find_yaml_files(RULES_DIR):
+    import glob
+    for path in glob.glob(os.path.join(RULES_DIR, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
                 data = yaml.safe_load(f)
@@ -156,12 +171,6 @@ def load_existing_rules():
     if not rules:
         return "None"
     return yaml.dump(rules, default_flow_style=False)
-
-
-def _find_yaml_files(directory):
-    """Recursively find YAML files."""
-    import glob
-    return glob.glob(os.path.join(directory, "**", "*.yaml"), recursive=True)
 
 
 def format_sessions(sessions):
@@ -185,7 +194,6 @@ def build_prompt(sessions, existing_rules):
 
 def extract_rules_from_response(response_text):
     """Extract YAML rules from the LLM response."""
-    # Find content between ```yaml and ``` after NEW_RULES
     in_rules_section = False
     in_yaml_block = False
     yaml_lines = []
@@ -216,6 +224,36 @@ def extract_rules_from_response(response_text):
         return None
 
 
+def validate_rules(rules):
+    """Validate that generated rules have correct format and working regex."""
+    import re
+    valid = []
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        if "id" not in rule:
+            continue
+
+        # Validate regex patterns
+        if rule.get("type") == "sequence":
+            patterns = rule.get("sequence_patterns", [])
+            try:
+                for p in patterns:
+                    re.compile(p)
+                valid.append(rule)
+            except re.error as e:
+                print(f"  Skipping rule '{rule['id']}': invalid regex: {e}", file=sys.stderr)
+        else:
+            pattern = rule.get("pattern", "")
+            try:
+                re.compile(pattern)
+                valid.append(rule)
+            except re.error as e:
+                print(f"  Skipping rule '{rule['id']}': invalid regex: {e}", file=sys.stderr)
+
+    return valid
+
+
 def save_rules(rules):
     """Save LLM-generated rules to the llm_generated directory."""
     os.makedirs(LLM_RULES_DIR, exist_ok=True)
@@ -243,6 +281,7 @@ def main():
     parser.add_argument("--hours", type=int, default=24, help="Analyze last N hours")
     parser.add_argument("--session-id", help="Analyze only this session")
     parser.add_argument("--dry-run", action="store_true", help="Print prompt, don't call API")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Model to use (default: {DEFAULT_MODEL})")
     args = parser.parse_args()
 
     sessions = load_commands(hours=args.hours, session_id=args.session_id)
@@ -253,48 +292,45 @@ def main():
     existing_rules = load_existing_rules()
     prompt = build_prompt(sessions, existing_rules)
 
-    print(f"Loaded {sum(len(s['commands']) for s in sessions.values())} commands "
-          f"across {len(sessions)} sessions", file=sys.stderr)
+    total_cmds = sum(len(s['commands']) for s in sessions.values())
+    print(f"Loaded {total_cmds} commands across {len(sessions)} sessions", file=sys.stderr)
 
     if args.dry_run:
-        print("\n--- PROMPT ---\n")
+        print("\n--- SYSTEM PROMPT ---\n")
+        print(SYSTEM_PROMPT)
+        print("\n--- USER PROMPT ---\n")
         print(prompt)
         return
 
-    if anthropic is None:
-        print("Error: 'anthropic' package not installed. Run: pip install anthropic", file=sys.stderr)
-        sys.exit(2)
+    print(f"Sending to {args.model} for analysis...", file=sys.stderr)
 
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("Error: ANTHROPIC_API_KEY environment variable not set", file=sys.stderr)
-        sys.exit(2)
-
-    client = anthropic.Anthropic(api_key=api_key)
-    print("Sending to Claude for analysis...", file=sys.stderr)
-
-    message = client.messages.create(
-        model="claude-sonnet-4-20250514",
+    response_text = anthropic_completion(
+        prompt=prompt,
+        model=args.model,
         max_tokens=4096,
-        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3,
+        system=SYSTEM_PROMPT,
     )
-
-    response_text = message.content[0].text
 
     # Save report
     report_path = save_report(response_text, len(sessions))
     print(f"Report saved: {report_path}", file=sys.stderr)
 
-    # Extract and save new rules
+    # Extract, validate, and save new rules
     new_rules = extract_rules_from_response(response_text)
     if new_rules:
-        rules_path = save_rules(new_rules)
-        print(f"New rules saved: {rules_path}", file=sys.stderr)
-        print(f"  ({len(new_rules)} rules generated — review before enabling)")
+        valid_rules = validate_rules(new_rules)
+        if valid_rules:
+            rules_path = save_rules(valid_rules)
+            print(f"New rules saved: {rules_path}", file=sys.stderr)
+            print(f"  {len(valid_rules)} valid rules generated "
+                  f"(out of {len(new_rules)} suggested)", file=sys.stderr)
+        else:
+            print("No valid rules in suggestions.", file=sys.stderr)
     else:
         print("No new rules suggested.", file=sys.stderr)
 
-    # Print the analysis to stdout
+    # Print the full analysis
     print("\n" + response_text)
 
 
