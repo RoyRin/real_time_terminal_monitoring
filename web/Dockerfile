@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir pyyaml
 # Copy RTT components
 COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
 COPY bin/rtt_evaluate.py /opt/rtt/bin/rtt_evaluate.py
+COPY bin/rtt_diff_eval.py /opt/rtt/bin/rtt_diff_eval.py
 COPY rules/default_rules.yaml /opt/rtt/rules/default_rules.yaml
 
 # Create base directories (volumes will mount over these)

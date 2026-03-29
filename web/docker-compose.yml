@@ -5,6 +5,8 @@ services:
       dockerfile: web/Dockerfile
     container_name: rtt-sandbox
     stdin_open: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - rtt-logs:/root/.rtt/logs
       - rtt-rules:/root/.rtt/rules

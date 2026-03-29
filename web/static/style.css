@@ -28,18 +28,22 @@ body {
     overflow: hidden;
 }
 
-/* Layout */
+/* Layout: header top, terminal+dashboard middle, alerts bottom */
 .container {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto 1fr 200px;
+    grid-template-areas:
+        "header   header"
+        "terminal dashboard"
+        "alerts   alerts";
     height: 100vh;
     gap: 0;
 }
 
 /* Header */
 .header {
-    grid-column: 1 / -1;
+    grid-area: header;
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border);
     padding: 8px 16px;
@@ -78,7 +82,43 @@ body {
 /* =========================================================================
    Terminal panel — tabs + containers
    ========================================================================= */
+/* Resize handles */
+.resize-handle-vertical {
+    grid-column: 1 / 2;
+    grid-row: 2;
+    width: 5px;
+    cursor: col-resize;
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 10;
+    /* invisible but hoverable */
+}
+
+.resize-handle-vertical:hover,
+.resize-handle-vertical.dragging {
+    background: var(--accent);
+    opacity: 0.5;
+}
+
+.resize-handle-horizontal {
+    grid-area: alerts;
+    height: 5px;
+    cursor: row-resize;
+    position: relative;
+    z-index: 10;
+    margin-bottom: -5px;
+}
+
+.resize-handle-horizontal:hover,
+.resize-handle-horizontal.dragging {
+    background: var(--accent);
+    opacity: 0.5;
+}
+
 .terminal-panel {
+    grid-area: terminal;
     background: var(--bg-primary);
     border-right: 1px solid var(--border);
     display: flex;
@@ -178,6 +218,7 @@ body {
    Dashboard panel — right side
    ========================================================================= */
 .dashboard-panel {
+    grid-area: dashboard;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -229,12 +270,56 @@ body {
 }
 
 /* =========================================================================
-   Alerts
+   Alerts panel (bottom bar)
    ========================================================================= */
+.alerts-panel {
+    grid-area: alerts;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    max-height: 200px;
+    min-height: 80px;
+    overflow: hidden;
+}
+
+.alerts-panel-header {
+    padding: 4px 12px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
 .alerts-list {
     flex: 1;
     overflow-y: auto;
-    padding: 8px;
+    overflow-x: hidden;
+    padding: 6px 8px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+}
+
+/* Alerts flow horizontally in the bottom bar */
+.alerts-panel .alerts-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.alerts-panel .alert-card {
+    min-width: 280px;
+    max-width: 350px;
+    flex-shrink: 0;
+    margin-bottom: 0;
 }
 
 .alert-card {
@@ -333,6 +418,48 @@ body {
 /* =========================================================================
    Command log
    ========================================================================= */
+.commands-toolbar {
+    display: flex;
+    gap: 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+}
+
+.session-select {
+    flex: 1;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 4px 6px;
+    outline: none;
+    cursor: pointer;
+}
+
+.session-select:focus {
+    border-color: var(--accent);
+}
+
+.session-refresh-btn {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 10px;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+.session-refresh-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--text-muted);
+}
+
 .commands-list {
     flex: 1;
     overflow-y: auto;

@@ -31,22 +31,20 @@
         <!-- Right: Dashboard with tab switcher -->
         <div class="dashboard-panel">
             <div class="dash-tab-bar">
-                <button class="dash-tab active" data-tab="alerts">Alerts <span class="alert-count" id="alertBadge">0</span></button>
-                <button class="dash-tab" data-tab="commands">Command Log</button>
+                <button class="dash-tab active" data-tab="commands">Command Log</button>
                 <button class="dash-tab" data-tab="rules">Rules</button>
                 <button class="dash-tab" data-tab="builder">Rule Builder</button>
                 <button class="dash-tab" data-tab="behavior">Behavior</button>
             </div>
 
-            <!-- Alerts tab -->
-            <div class="dash-content active" id="tab-alerts">
-                <div class="alerts-list" id="alertsList">
-                    <div class="empty-state" id="alertsEmpty">No alerts yet. Try running a suspicious command.</div>
-                </div>
-            </div>
-
             <!-- Commands tab -->
-            <div class="dash-content" id="tab-commands">
+            <div class="dash-content active" id="tab-commands">
+                <div class="commands-toolbar">
+                    <select class="session-select" id="sessionSelect">
+                        <option value="all">All sessions (live)</option>
+                    </select>
+                    <button class="session-refresh-btn" id="sessionRefreshBtn" title="Refresh sessions">Refresh</button>
+                </div>
                 <div class="commands-list" id="commandsList">
                     <div class="empty-state" id="cmdsEmpty">Waiting for commands...</div>
                 </div>
@@ -90,6 +88,20 @@
                         <button class="chat-send-btn" id="chatSendBtn">Send</button>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Resize handles -->
+        <div class="resize-handle-vertical" id="resizeV"></div>
+        <div class="resize-handle-horizontal" id="resizeH"></div>
+
+        <!-- Bottom: Alerts bar -->
+        <div class="alerts-panel">
+            <div class="alerts-panel-header">
+                <span>Alerts <span class="alert-count" id="alertBadge">0</span></span>
+            </div>
+            <div class="alerts-list" id="alertsList">
+                <div class="empty-state" id="alertsEmpty">No alerts yet. Try running a suspicious command.</div>
             </div>
         </div>
     </div>
@@ -342,6 +354,19 @@
                     const msg = JSON.parse(evt.data);
                     if (msg.type === 'alert') addAlert(msg.data);
                     else if (msg.type === 'command') addCommand(msg.data);
+                    else if (msg.type === 'diff_eval') {
+                        addAlert(msg.data);
+                    }
+                    else if (msg.type === 'diff_summary') {
+                        addAlert({
+                            ts: msg.data.ts,
+                            severity: msg.data.warn ? (msg.data.suspiciousness === 'malicious' ? 'critical' : 'high') : 'low',
+                            description: `File change: ${msg.data.summary}`,
+                            command: `edited ${msg.data.file_path}`,
+                            rule_id: 'llm_diff_eval',
+                            tags: ['diff', 'llm_detected'],
+                        });
+                    }
                 } catch (e) { console.error('Event parse error:', e); }
             };
             evtWs.onclose = () => { evtStatus.classList.add('disconnected'); setTimeout(connectEvents, 2000); };
@@ -737,6 +762,113 @@
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 sendChat();
+            }
+        });
+
+        // =====================================================================
+        // Session selector for command log
+        // =====================================================================
+        const sessionSelect = document.getElementById('sessionSelect');
+        const sessionRefreshBtn = document.getElementById('sessionRefreshBtn');
+
+        async function loadSessions() {
+            try {
+                const resp = await fetch('/api/sessions');
+                const data = await resp.json();
+                // Keep current selection
+                const current = sessionSelect.value;
+                sessionSelect.innerHTML = '<option value="all">All sessions (live)</option>';
+                for (const s of data.sessions || []) {
+                    const time = formatTime(s.last_ts);
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = `Session ${s.id} (${s.count} cmds, last: ${time})`;
+                    sessionSelect.appendChild(opt);
+                }
+                if (current !== 'all') sessionSelect.value = current;
+            } catch (e) { /* ignore */ }
+        }
+
+        async function loadSessionCommands(sessionId) {
+            try {
+                const url = sessionId === 'all' ? '/api/commands' : `/api/commands?session_id=${sessionId}`;
+                const resp = await fetch(url);
+                const data = await resp.json();
+                commandsList.innerHTML = '';
+                if (!data.commands || data.commands.length === 0) {
+                    commandsList.innerHTML = '<div class="empty-state">No commands for this session.</div>';
+                    return;
+                }
+                for (const cmd of data.commands.reverse()) {
+                    addCommand(cmd);
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        sessionSelect.addEventListener('change', () => {
+            if (sessionSelect.value === 'all') {
+                // Switch back to live mode — clear and let websocket repopulate
+                commandsList.innerHTML = '<div class="empty-state" id="cmdsEmpty">Waiting for commands...</div>';
+                cmdCount = 0;
+            } else {
+                loadSessionCommands(sessionSelect.value);
+            }
+        });
+
+        sessionRefreshBtn.addEventListener('click', loadSessions);
+        loadSessions();
+
+        // =====================================================================
+        // Resizable panels
+        // =====================================================================
+        const container = document.querySelector('.container');
+        const resizeV = document.getElementById('resizeV');
+        const resizeH = document.getElementById('resizeH');
+
+        // Vertical resize (terminal vs dashboard width)
+        let draggingV = false;
+        resizeV.addEventListener('mousedown', (e) => {
+            draggingV = true;
+            resizeV.classList.add('dragging');
+            e.preventDefault();
+        });
+
+        // Horizontal resize (main area vs alerts height)
+        let draggingH = false;
+        resizeH.addEventListener('mousedown', (e) => {
+            draggingH = true;
+            resizeH.classList.add('dragging');
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (draggingV) {
+                const pct = (e.clientX / window.innerWidth) * 100;
+                const clamped = Math.max(20, Math.min(80, pct));
+                container.style.gridTemplateColumns = `${clamped}% ${100 - clamped}%`;
+                // Refit active terminal
+                if (activeTermId && terminals[activeTermId]) {
+                    setTimeout(() => terminals[activeTermId].fitAddon.fit(), 10);
+                }
+            }
+            if (draggingH) {
+                const bottomH = window.innerHeight - e.clientY;
+                const clamped = Math.max(60, Math.min(window.innerHeight * 0.5, bottomH));
+                container.style.gridTemplateRows = `auto 1fr ${clamped}px`;
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (draggingV) {
+                draggingV = false;
+                resizeV.classList.remove('dragging');
+                if (activeTermId && terminals[activeTermId]) {
+                    terminals[activeTermId].fitAddon.fit();
+                }
+            }
+            if (draggingH) {
+                draggingH = false;
+                resizeH.classList.remove('dragging');
             }
         });
     })();

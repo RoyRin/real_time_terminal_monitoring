@@ -73,6 +73,10 @@ class EventBroadcaster:
                     except json.JSONDecodeError:
                         continue
 
+                    # Auto-evaluate new diffs in background
+                    if event_type == "diff" and data.get("diff_summary") is None:
+                        asyncio.create_task(self._evaluate_diff(data))
+
                     msg = json.dumps({"type": event_type, "data": data})
                     dead = set()
                     for ws in list(self.clients):
@@ -88,6 +92,124 @@ class EventBroadcaster:
             except Exception as e:
                 print(f"[broadcaster] {file_type} tail error: {e}", file=sys.stderr)
                 await asyncio.sleep(2)
+
+    async def _evaluate_diff(self, diff_data):
+        """Background LLM evaluation of a file diff."""
+        try:
+            from utils.llm_api import anthropic_completion
+
+            diff_text = diff_data.get("diff_text", "")
+            if len(diff_text) > 5000:
+                diff_text = diff_text[:5000] + "\n... [truncated]"
+
+            # Load recent commands for context
+            cmd_result = subprocess.run(
+                ["docker", "exec", CONTAINER_NAME, "tail", "-20",
+                 "/root/.rtt/logs/commands.jsonl"],
+                capture_output=True, text=True,
+            )
+            cmd_context = ""
+            if cmd_result.returncode == 0:
+                for line in cmd_result.stdout.strip().split("\n"):
+                    try:
+                        c = json.loads(line)
+                        cmd_context += f"  [{c.get('ts', '?')}] $ {c.get('cmd', '?')}\n"
+                    except json.JSONDecodeError:
+                        pass
+
+            prompt = f"""## File Edit
+
+File: {diff_data.get('file_path', 'unknown')}
+Command: {diff_data.get('cmd', 'unknown')}
+Lines added: {diff_data.get('diff_lines_added', 0)}, removed: {diff_data.get('diff_lines_removed', 0)}
+
+```diff
+{diff_text}
+```
+
+## Recent Command Context
+
+{cmd_context or 'No recent commands.'}
+
+Assess this file change."""
+
+            system = (
+                "You are a security analyst for a DEFENSIVE terminal monitoring system. "
+                "A user just edited a file. Assess whether the change is suspicious.\n\n"
+                "Respond with ONLY a JSON object:\n"
+                '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
+                '"reasoning": "one sentence", "warn": false}\n\n'
+                'Set "warn" to true ONLY for suspicious or malicious changes. '
+                "Most edits are benign — be calibrated."
+            )
+
+            loop = asyncio.get_event_loop()
+            response = await loop.run_in_executor(None, lambda: anthropic_completion(
+                prompt=prompt,
+                model="claude-sonnet-4-5-20250929",
+                max_tokens=512,
+                temperature=0.2,
+                system=system,
+                prefill="{",
+            ))
+
+            result = json.loads(response)
+            flag = result.get("suspiciousness", "benign")
+            summary = result.get("summary", "No summary")
+            summary_text = f"[{flag}] {summary}"
+
+            # Update diffs.jsonl in the container
+            # Read, update last matching entry, rewrite
+            read_result = subprocess.run(
+                ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
+                capture_output=True, text=True,
+            )
+            if read_result.returncode == 0:
+                lines = read_result.stdout.strip().split("\n")
+                updated_lines = []
+                for line in lines:
+                    try:
+                        entry = json.loads(line)
+                        if (entry.get("ts") == diff_data.get("ts") and
+                                entry.get("file_path") == diff_data.get("file_path") and
+                                entry.get("diff_summary") is None):
+                            entry["diff_summary"] = summary_text
+                        updated_lines.append(json.dumps(entry))
+                    except json.JSONDecodeError:
+                        updated_lines.append(line)
+
+                new_content = "\n".join(updated_lines) + "\n"
+                subprocess.run(
+                    ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+                     f"cat > /root/.rtt/logs/diffs.jsonl << 'DEOF'\n{new_content}DEOF"],
+                    capture_output=True, text=True,
+                )
+
+            # Broadcast the summary update to all clients
+            update_msg = json.dumps({
+                "type": "diff_summary",
+                "data": {
+                    "file_path": diff_data.get("file_path"),
+                    "ts": diff_data.get("ts"),
+                    "summary": summary_text,
+                    "suspiciousness": flag,
+                    "warn": result.get("warn", False),
+                    "reasoning": result.get("reasoning", ""),
+                }
+            })
+            dead = set()
+            for ws in list(self.clients):
+                try:
+                    await ws.send_text(update_msg)
+                except Exception:
+                    dead.add(ws)
+            self.clients -= dead
+
+            print(f"[diff-eval] {diff_data.get('file_path', '?')}: [{flag}] {summary}",
+                  file=sys.stderr)
+
+        except Exception as e:
+            print(f"[diff-eval] Error: {e}", file=sys.stderr)
 
 
 broadcaster = EventBroadcaster()
@@ -498,6 +620,58 @@ async def update_rule(rule_id: str, request: Request):
 # API — Diffs and Behavior Analysis
 # ---------------------------------------------------------------------------
 
+@app.get("/api/sessions")
+async def get_sessions():
+    """Return list of session IDs with command counts and time ranges."""
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/commands.jsonl"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return JSONResponse({"sessions": []})
+
+    sessions = {}
+    for line in result.stdout.strip().split("\n"):
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+            sid = entry.get("session_id", "unknown")
+            if sid not in sessions:
+                sessions[sid] = {"id": sid, "count": 0, "first_ts": entry.get("ts", ""), "last_ts": entry.get("ts", "")}
+            sessions[sid]["count"] += 1
+            sessions[sid]["last_ts"] = entry.get("ts", "")
+        except json.JSONDecodeError:
+            continue
+
+    return JSONResponse({"sessions": sorted(sessions.values(), key=lambda s: s["last_ts"], reverse=True)})
+
+
+@app.get("/api/commands")
+async def get_commands(session_id: str = None):
+    """Return commands, optionally filtered by session."""
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/commands.jsonl"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return JSONResponse({"commands": []})
+
+    commands = []
+    for line in result.stdout.strip().split("\n"):
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+            if session_id and entry.get("session_id") != session_id:
+                continue
+            commands.append(entry)
+        except json.JSONDecodeError:
+            continue
+
+    return JSONResponse({"commands": commands[-500:]})  # last 500
+
+
 @app.get("/api/diffs")
 async def get_diffs(hours: int = 24):
     """Return recent file diffs from the container."""
@@ -640,6 +814,133 @@ Be calibrated: normal git/docker/python workflows score 0-10."""
         return JSONResponse({"error": "Failed to parse LLM response"}, status_code=500)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
+
+
+# ---------------------------------------------------------------------------
+# API — Synchronous diff evaluation (called by bash hook via curl)
+# ---------------------------------------------------------------------------
+
+DIFF_EVAL_SYSTEM = (
+    "You are a security analyst for a DEFENSIVE terminal monitoring system. "
+    "A user just edited a file. Assess whether the change is suspicious.\n\n"
+    "Respond with ONLY a JSON object:\n"
+    '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
+    '"reasoning": "one sentence", "warn": false}\n\n'
+    'Set "warn" to true ONLY for "suspicious" or "malicious" changes. '
+    "Most edits are benign — be calibrated."
+)
+
+
+@app.post("/api/eval-diff")
+async def eval_diff_sync(request: Request):
+    """Synchronous diff evaluation — blocks until LLM responds.
+
+    Called by the bash hook (via curl) when a user tries to execute
+    a file that was recently edited. Returns the LLM assessment.
+    """
+    body = await request.json()
+    diff_text = body.get("diff_text", "")
+    file_path = body.get("file_path", "unknown")
+    cmd = body.get("cmd", "unknown")
+    recent_cmds = body.get("recent_commands", "")
+
+    if not diff_text:
+        return JSONResponse({"summary": "No diff", "suspiciousness": "benign", "warn": False})
+
+    if len(diff_text) > 5000:
+        diff_text = diff_text[:5000] + "\n... [truncated]"
+
+    prompt = f"""## File Edit
+
+File: {file_path}
+Command: {cmd}
+
+```diff
+{diff_text}
+```
+
+## Recent Command Context
+
+{recent_cmds or 'No recent commands.'}
+
+Assess this file change."""
+
+    try:
+        from utils.llm_api import anthropic_completion
+
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(None, lambda: anthropic_completion(
+            prompt=prompt,
+            model="claude-sonnet-4-5-20250929",
+            max_tokens=512,
+            temperature=0.2,
+            system=DIFF_EVAL_SYSTEM,
+            prefill="{",
+        ))
+
+        result = json.loads(response)
+
+        # Also update diffs.jsonl in the container
+        flag = result.get("suspiciousness", "benign")
+        summary = result.get("summary", "No summary")
+        summary_text = f"[{flag}] {summary}"
+
+        # Update last matching diff entry
+        read_result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
+            capture_output=True, text=True,
+        )
+        if read_result.returncode == 0 and read_result.stdout.strip():
+            lines = read_result.stdout.strip().split("\n")
+            updated_lines = []
+            for line in lines:
+                try:
+                    entry = json.loads(line)
+                    if (entry.get("file_path") == file_path and
+                            entry.get("diff_summary") is None):
+                        entry["diff_summary"] = summary_text
+                    updated_lines.append(json.dumps(entry))
+                except json.JSONDecodeError:
+                    updated_lines.append(line)
+            new_content = "\n".join(updated_lines) + "\n"
+            subprocess.run(
+                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+                 f"cat > /root/.rtt/logs/diffs.jsonl << 'DEOF'\n{new_content}DEOF"],
+                capture_output=True, text=True,
+            )
+
+        # Broadcast all diff evals to dashboard (benign and suspicious)
+        severity_map = {"malicious": "critical", "suspicious": "high", "notable": "medium", "benign": "low"}
+        update_msg = json.dumps({
+            "type": "diff_eval",
+            "data": {
+                "ts": body.get("ts", ""),
+                "severity": severity_map.get(flag, "low"),
+                "suspiciousness": flag,
+                "summary": summary,
+                "reasoning": result.get("reasoning", ""),
+                "description": f"File change: {summary}",
+                "command": f"edited {file_path}",
+                "file_path": file_path,
+                "rule_id": "llm_diff_eval",
+                "tags": ["diff", "llm_detected"],
+                "warn": result.get("warn", False),
+            }
+        })
+        dead = set()
+        for ws in list(broadcaster.clients):
+            try:
+                await ws.send_text(update_msg)
+            except Exception:
+                dead.add(ws)
+        broadcaster.clients -= dead
+
+        return JSONResponse(result)
+
+    except Exception as e:
+        print(f"[eval-diff] Error: {e}", file=sys.stderr)
+        return JSONResponse({"summary": "Evaluation failed", "suspiciousness": "unknown",
+                           "warn": False, "error": str(e)})
 
 
 # ---------------------------------------------------------------------------
