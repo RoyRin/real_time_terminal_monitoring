@@ -18,6 +18,7 @@ RTT_LOG_FILE="${RTT_LOG_DIR}/commands.jsonl"
 RTT_DIFF_LOG="${RTT_LOG_DIR}/diffs.jsonl"
 RTT_DIFF_STAGING="${RTT_DIR}/diffs/staging"
 RTT_EVALUATE="${RTT_EVALUATE:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../bin/rtt_evaluate.py}"
+RTT_DIFF_EVAL="${RTT_DIFF_EVAL:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../bin/rtt_diff_eval.py}"
 RTT_SESSION_ID="$$"
 RTT_USER="$(whoami)"
 RTT_TTY="$(tty 2>/dev/null | tr -d '\n' || echo unknown)"
@@ -31,6 +32,10 @@ _RTT_IN_PROMPT=0
 _RTT_DIFF_FILE=""        # file being edited (absolute path)
 _RTT_DIFF_STAGED=""      # path to pre-edit copy in staging
 _RTT_DIFF_EDIT_CMD=""    # the edit command that triggered staging
+_RTT_PENDING_EVAL_DIR="${RTT_DIR}/diffs/pending"  # tracks files awaiting LLM eval
+RTT_API_HOST="${RTT_API_HOST:-http://host.docker.internal:8000}"
+
+mkdir -p "${_RTT_PENDING_EVAL_DIR}"
 
 # --- JSON escaping helper ---
 _rtt_json_escape() {
@@ -195,8 +200,8 @@ _rtt_process_diff() {
 
     # Count added/removed lines (exclude diff headers)
     local added removed
-    added="$(echo "$diff_text" | grep -c '^+[^+]' 2>/dev/null || echo 0)"
-    removed="$(echo "$diff_text" | grep -c '^-[^-]' 2>/dev/null || echo 0)"
+    added="$(echo "$diff_text" | grep -c '^+[^+]' 2>/dev/null)" || added=0
+    removed="$(echo "$diff_text" | grep -c '^-[^-]' 2>/dev/null)" || removed=0
 
     # Truncate diff_text to 50KB
     if [[ ${#diff_text} -gt 51200 ]]; then
@@ -218,6 +223,37 @@ _rtt_process_diff() {
     local json_line="{\"ts\":\"${ts}\",\"session_id\":\"${RTT_SESSION_ID}\",\"user\":\"${RTT_USER}\",\"cwd\":\"${escaped_cwd}\",\"cmd\":\"${escaped_cmd}\",\"file_path\":\"${escaped_path}\",\"diff_lines_added\":${added},\"diff_lines_removed\":${removed},\"diff_text\":\"${escaped_diff}\",\"diff_summary\":null}"
 
     echo "${json_line}" >> "${RTT_DIFF_LOG}" 2>/dev/null
+
+    # Create a pending eval marker and fire background LLM evaluation
+    local pending_marker="${_RTT_PENDING_EVAL_DIR}/$(echo "$filepath" | md5sum | cut -d' ' -f1)"
+    echo "$filepath" > "$pending_marker"
+
+    # Get recent commands for context
+    local recent_cmds
+    recent_cmds="$(tail -20 "${RTT_LOG_FILE}" 2>/dev/null | while IFS= read -r line; do
+        local cmd_field
+        cmd_field="$(echo "$line" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('cmd',''))" 2>/dev/null)"
+        echo "  \$ $cmd_field"
+    done)"
+
+    # Fire async curl to host API — result written to marker file
+    (
+        local eval_response
+        eval_response="$(curl -s -m 60 -X POST "${RTT_API_HOST}/api/eval-diff" \
+            -H 'Content-Type: application/json' \
+            -d "{\"diff_text\":\"${escaped_diff}\",\"file_path\":\"${escaped_path}\",\"cmd\":\"${escaped_cmd}\",\"ts\":\"${ts}\",\"recent_commands\":\"$(_rtt_json_escape "$recent_cmds")\"}" 2>/dev/null)"
+
+        if [[ -n "$eval_response" ]]; then
+            # Write the result to the marker file (replaces filepath with result)
+            echo "$eval_response" > "$pending_marker"
+            # Mark as complete
+            mv "$pending_marker" "${pending_marker}.done" 2>/dev/null
+        else
+            # Eval failed — remove marker so we don't block forever
+            rm -f "$pending_marker" 2>/dev/null
+        fi
+    ) &
+    disown 2>/dev/null
 }
 
 # --- DEBUG trap: fires before each command execution ---
@@ -249,11 +285,96 @@ _rtt_preexec() {
     # Run Tier 1 evaluation (alerts print to stderr)
     _rtt_evaluate "$cmd"
 
+    # --- Blocking diff eval: if command executes a file with a pending eval, wait ---
+    _rtt_check_pending_eval "$cmd"
+
     # Diff detection: stage file if this is an edit command
     local edit_target
     edit_target="$(_rtt_extract_edit_target "$cmd")"
     if [[ -n "$edit_target" ]]; then
         _rtt_stage_file "$edit_target" "$cmd"
+    fi
+}
+
+# --- Check if a command references a file with pending LLM evaluation ---
+_rtt_check_pending_eval() {
+    local cmd="$1"
+
+    # Extract the file being executed (./script.sh, bash script.sh, /path/to/script)
+    local exec_file=""
+    case "$cmd" in
+        ./*|/*) exec_file="${cmd%% *}" ;;
+        bash\ *|sh\ *|source\ *|\.\ *) exec_file="${cmd#* }"; exec_file="${exec_file%% *}" ;;
+    esac
+
+    if [[ -z "$exec_file" ]]; then
+        return
+    fi
+
+    # Resolve to absolute path
+    if [[ "$exec_file" != /* ]]; then
+        exec_file="$(pwd)/$exec_file"
+    fi
+    exec_file="$(readlink -f "$exec_file" 2>/dev/null || echo "$exec_file")"
+
+    # Check for pending eval marker
+    local marker_hash
+    marker_hash="$(echo "$exec_file" | md5sum | cut -d' ' -f1)"
+    local pending_marker="${_RTT_PENDING_EVAL_DIR}/${marker_hash}"
+    local done_marker="${pending_marker}.done"
+
+    # No pending eval for this file
+    if [[ ! -f "$pending_marker" ]] && [[ ! -f "$done_marker" ]]; then
+        return
+    fi
+
+    # If eval already completed, show result
+    if [[ -f "$done_marker" ]]; then
+        _rtt_show_eval_result "$done_marker" "$exec_file"
+        return
+    fi
+
+    # Eval still pending — block and wait
+    echo "[rtt] Waiting for LLM diff evaluation of $(basename "$exec_file")..." >&2
+    local wait_count=0
+    while [[ -f "$pending_marker" ]] && [[ ! -f "$done_marker" ]] && [[ $wait_count -lt 60 ]]; do
+        sleep 1
+        wait_count=$((wait_count + 1))
+    done
+
+    if [[ -f "$done_marker" ]]; then
+        _rtt_show_eval_result "$done_marker" "$exec_file"
+    elif [[ $wait_count -ge 60 ]]; then
+        echo "[rtt] Diff evaluation timed out after 60s. Proceeding." >&2
+        rm -f "$pending_marker" 2>/dev/null
+    fi
+}
+
+# --- Display the eval result and clean up ---
+_rtt_show_eval_result() {
+    local done_marker="$1"
+    local exec_file="$2"
+    local result
+    result="$(cat "$done_marker" 2>/dev/null)"
+    rm -f "$done_marker" 2>/dev/null
+
+    if [[ -z "$result" ]]; then
+        return
+    fi
+
+    # Parse JSON result
+    local suspiciousness summary warn
+    suspiciousness="$(echo "$result" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('suspiciousness','unknown'))" 2>/dev/null)" || suspiciousness="unknown"
+    summary="$(echo "$result" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('summary',''))" 2>/dev/null)" || summary=""
+    warn="$(echo "$result" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('warn',False))" 2>/dev/null)" || warn="False"
+
+    if [[ "$warn" == "True" ]]; then
+        echo -e "\033[1;31m[RTT BLOCKED]\033[0m \033[31mSuspicious file change detected in $(basename "$exec_file"):\033[0m" >&2
+        echo -e "  \033[33m${summary}\033[0m" >&2
+        echo -e "  \033[31mAssessment: ${suspiciousness}\033[0m" >&2
+        echo -e "  \033[33mProceeding with caution.\033[0m" >&2
+    else
+        echo -e "\033[32m[rtt]\033[0m Diff eval for $(basename "$exec_file"): [${suspiciousness}] ${summary}" >&2
     fi
 }
 

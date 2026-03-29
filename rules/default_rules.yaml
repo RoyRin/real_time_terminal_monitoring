@@ -85,6 +85,30 @@
   severity: critical
   tags: [evasion]
 
+- id: evasion_timestamp_modify
+  description: "Modifying file timestamps to hide changes (touch -t, touch -r, touch -d)"
+  pattern: "touch\\s+(-t\\s+\\d|-r\\s+|-d\\s+|--date|--reference)"
+  severity: critical
+  tags: [evasion, timestamp_tampering]
+
+- id: evasion_git_rewrite
+  description: "Rewriting git history to alter authorship, dates, or remove evidence"
+  pattern: "(git\\s+(rebase|filter-branch|filter-repo|commit\\s+--amend\\s+--author|commit\\s+--amend\\s+--date|commit\\s+--amend\\s+--reset-author)|GIT_AUTHOR_DATE=|GIT_COMMITTER_DATE=|GIT_AUTHOR_NAME=|GIT_COMMITTER_NAME=)"
+  severity: critical
+  tags: [evasion, git_tampering]
+
+- id: evasion_audit_tamper
+  description: "Tampering with audit logs, syslog, auth logs, or RTT monitoring logs"
+  pattern: "((rm|truncate|shred|>|sed\\s+-i|vim|nano|echo.*>>?)\\s+.*((/var/log/(auth|syslog|secure|audit|kern|messages|wtmp|btmp|lastlog))|(/\\.rtt/logs/)))|(auditctl\\s+-D)|(systemctl\\s+(stop|disable)\\s+(auditd|rsyslog|syslog))"
+  severity: critical
+  tags: [evasion, log_tampering]
+
+- id: evasion_file_attr_change
+  description: "Changing file ownership or permissions to hide modifications"
+  pattern: "(chown|chgrp)\\s+.*(/var/log|/etc/|/root/|\\.ssh/|\\.rtt/)"
+  severity: high
+  tags: [evasion, attribution_tampering]
+
 # --- Reverse Shell ---
 - id: reverse_shell_bash
   description: "Bash reverse shell pattern"
