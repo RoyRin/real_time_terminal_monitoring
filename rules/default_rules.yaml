@@ -66,6 +66,12 @@
   severity: low
   tags: [reconnaissance]
 
+- id: recon_credential_search
+  description: "Searching filesystem for credentials or secrets"
+  pattern: "(grep|find|locate|ag|rg)\\s+(-r\\s+|-R\\s+|--include|/).*(password|passwd|secret|token|credential|api.?key|private.?key)"
+  severity: medium
+  tags: [reconnaissance, credentials]
+
 # --- Defense Evasion ---
 - id: evasion_history_clear
   description: "Clearing or disabling command history"

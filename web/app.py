@@ -127,41 +127,70 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 # Terminal WebSocket — PTY bridge to docker exec
 # ---------------------------------------------------------------------------
 
+def _open_docker_shell(rows=24, cols=80):
+    """Spawn docker exec with a real PTY using openpty + Popen.
+
+    The key trick: we pass the slave fd as stdin/stdout/stderr to the subprocess,
+    and use `script` (macOS: script -q /dev/null) to force PTY allocation so
+    bash inside the container gets a real terminal.
+    Returns (master_fd, subprocess.Popen).
+    """
+    master_fd, slave_fd = pty.openpty()
+
+    # Set terminal size on the master before spawning
+    winsize = struct.pack("HHHH", rows, cols, 0, 0)
+    fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
+
+    # Use `script` to wrap docker exec — this forces PTY allocation.
+    # macOS: script -q /dev/null <cmd>
+    # Linux: script -qc <cmd> /dev/null
+    import platform
+    if platform.system() == "Darwin":
+        cmd = ["script", "-q", "/dev/null",
+               "docker", "exec", "-it", CONTAINER_NAME, "bash", "-l"]
+    else:
+        cmd = ["script", "-qc",
+               f"docker exec -it {CONTAINER_NAME} bash -l", "/dev/null"]
+
+    proc = subprocess.Popen(
+        cmd,
+        stdin=slave_fd,
+        stdout=slave_fd,
+        stderr=slave_fd,
+        close_fds=True,
+        preexec_fn=os.setsid,
+    )
+    os.close(slave_fd)
+    return master_fd, proc
+
+
 @app.websocket("/ws/terminal")
 async def terminal_ws(websocket: WebSocket):
     await websocket.accept()
 
-    master_fd, slave_fd = pty.openpty()
-
-    # Set initial terminal size
-    winsize = struct.pack("HHHH", 24, 80, 0, 0)
-    fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
-
-    proc = await asyncio.create_subprocess_exec(
-        "docker", "exec", "-i", CONTAINER_NAME, "bash", "-l",
-        stdin=slave_fd,
-        stdout=slave_fd,
-        stderr=slave_fd,
-    )
-    os.close(slave_fd)
-
     loop = asyncio.get_event_loop()
+
+    # Get initial size from client (if sent quickly), default 24x80
+    master_fd, proc = await loop.run_in_executor(None, _open_docker_shell)
 
     async def read_pty():
         """Read from PTY master, send to websocket as binary."""
         try:
-            while True:
-                data = await loop.run_in_executor(None, os.read, master_fd, 4096)
+            while proc.poll() is None:
+                try:
+                    data = await loop.run_in_executor(None, os.read, master_fd, 4096)
+                except OSError:
+                    break
                 if not data:
                     break
                 await websocket.send_bytes(data)
-        except (OSError, WebSocketDisconnect):
+        except WebSocketDisconnect:
             pass
 
     async def write_pty():
         """Read from websocket, write to PTY master."""
         try:
-            while True:
+            while proc.poll() is None:
                 msg = await websocket.receive()
                 if msg.get("type") == "websocket.disconnect":
                     break
@@ -197,8 +226,12 @@ async def terminal_ws(websocket: WebSocket):
             pass
         try:
             proc.terminate()
-        except ProcessLookupError:
-            pass
+            proc.wait(timeout=2)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------------------
