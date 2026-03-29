@@ -98,6 +98,19 @@
   severity: critical
   tags: [execution, reverse_shell]
 
+# --- Monitoring Escape ---
+- id: escape_unmonitored_shell
+  description: "Spawning a shell that bypasses monitoring hooks (--norc, --noprofile, env -i)"
+  pattern: "(bash\\s+--(norc|noprofile)|env\\s+-i\\s+(bash|sh|zsh)|^sh(\\s|$)|^dash(\\s|$)|\\bzsh\\s+-f\\b)"
+  severity: high
+  tags: [evasion, shell_escape]
+
+- id: escape_script_shell
+  description: "Using script/expect/python/perl to spawn an unmonitored interactive shell"
+  pattern: "(script\\s+(-q\\s+)?/dev/null|python[23]?\\s+-c\\s+.*import\\s+(os|pty|subprocess)|perl\\s+-e\\s+.*exec|expect\\s+-c\\s+.*spawn)"
+  severity: high
+  tags: [evasion, shell_escape]
+
 # --- Sequence Rules ---
 - id: seq_recon_then_exfil
   description: "Reconnaissance followed by data transfer within same session"
