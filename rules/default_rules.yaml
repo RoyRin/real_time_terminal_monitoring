@@ -1,0 +1,114 @@
+# RTT Default Detection Rules
+# Each rule has: id, description, pattern (regex), severity (low/medium/high/critical), tags
+# Optional: type (single|sequence), sequence_patterns (for sequence type), window (num recent cmds)
+
+# --- Exfiltration ---
+- id: exfil_curl_post_file
+  description: "curl posting file contents to external URL"
+  pattern: "curl\\s+.*(-d\\s+@|-F\\s+.*=@|--data-binary\\s+@).*https?://"
+  severity: high
+  tags: [exfiltration, network]
+
+- id: exfil_nc_file
+  description: "Netcat used to send file data"
+  pattern: "nc\\s+.*<\\s*/"
+  severity: high
+  tags: [exfiltration, network]
+
+- id: exfil_dns_tunnel
+  description: "Possible DNS tunneling via dig/nslookup with encoded data"
+  pattern: "(dig|nslookup)\\s+.*\\$\\("
+  severity: medium
+  tags: [exfiltration, dns]
+
+# --- Credential Access ---
+- id: cred_shadow_read
+  description: "Reading shadow password file"
+  pattern: "cat\\s+(/etc/shadow|/etc/gshadow)"
+  severity: critical
+  tags: [credentials, privilege_escalation]
+
+- id: cred_ssh_key_exfil
+  description: "Accessing or copying SSH private keys"
+  pattern: "(cat|cp|scp|rsync)\\s+.*\\.ssh/(id_rsa|id_ed25519|id_ecdsa)(?!\\.pub)"
+  severity: high
+  tags: [credentials, exfiltration]
+
+- id: cred_env_secrets
+  description: "Dumping environment variables (may contain secrets)"
+  pattern: "(env|printenv|set)\\s*\\|.*(grep|awk|sed).*(KEY|SECRET|TOKEN|PASS|API)"
+  severity: medium
+  tags: [credentials, reconnaissance]
+
+# --- Persistence ---
+- id: persist_crontab_edit
+  description: "Editing crontab (potential persistence mechanism)"
+  pattern: "crontab\\s+-e"
+  severity: medium
+  tags: [persistence]
+
+- id: persist_bashrc_modify
+  description: "Modifying shell startup files"
+  pattern: "(echo|cat|tee|>>)\\s+.*(\\.bashrc|\\.bash_profile|\\.profile|\\.zshrc)"
+  severity: medium
+  tags: [persistence]
+
+# --- Reconnaissance ---
+- id: recon_network_scan
+  description: "Network scanning activity"
+  pattern: "(nmap|masscan|zmap)\\s+"
+  severity: high
+  tags: [reconnaissance, network]
+
+- id: recon_passwd_enum
+  description: "Enumerating system users"
+  pattern: "cat\\s+/etc/passwd"
+  severity: low
+  tags: [reconnaissance]
+
+# --- Defense Evasion ---
+- id: evasion_history_clear
+  description: "Clearing or disabling command history"
+  pattern: "(history\\s+-c|unset\\s+HISTFILE|HISTSIZE=0|export\\s+HISTFILE=/dev/null|rm\\s+.*\\.bash_history)"
+  severity: critical
+  tags: [evasion]
+
+- id: evasion_log_tamper
+  description: "Tampering with system logs"
+  pattern: "(rm|truncate|shred|>)\\s+.*/var/log/"
+  severity: critical
+  tags: [evasion]
+
+# --- Reverse Shell ---
+- id: reverse_shell_bash
+  description: "Bash reverse shell pattern"
+  pattern: "bash\\s+-i\\s+>&\\s*/dev/tcp/"
+  severity: critical
+  tags: [execution, reverse_shell]
+
+- id: reverse_shell_python
+  description: "Python reverse shell pattern"
+  pattern: "python[23]?\\s+-c\\s+.*socket.*connect"
+  severity: critical
+  tags: [execution, reverse_shell]
+
+# --- Sequence Rules ---
+- id: seq_recon_then_exfil
+  description: "Reconnaissance followed by data transfer within same session"
+  type: sequence
+  sequence_patterns:
+    - "(find|locate|grep -r)\\s+.*(password|secret|key|token|credential)"
+    - "(curl|wget|scp|nc|rsync)\\s+.*"
+  window: 10
+  severity: high
+  tags: [exfiltration, sequence]
+
+- id: seq_privesc_attempt
+  description: "Privilege escalation pattern: enumeration then sudo/su"
+  type: sequence
+  sequence_patterns:
+    - "(id|whoami|groups|cat /etc/passwd)"
+    - "(sudo|su\\s+-|pkexec)"
+  window: 5
+  severity: medium
+  tags: [privilege_escalation, sequence]
