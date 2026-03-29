@@ -5,3 +5,12 @@ services:
       dockerfile: web/Dockerfile
     container_name: rtt-sandbox
     stdin_open: true
+    volumes:
+      - rtt-logs:/root/.rtt/logs
+      - rtt-rules:/root/.rtt/rules
+      - rtt-reports:/root/.rtt/reports
+
+volumes:
+  rtt-logs:
+  rtt-rules:
+  rtt-reports:

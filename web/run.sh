@@ -14,4 +14,5 @@ lsof -ti:8000 | xargs kill -9 2>/dev/null || true
 sleep 1
 
 echo "Starting web server at http://localhost:8000"
-python3 app.py
+cd ..
+python3 web/app.py

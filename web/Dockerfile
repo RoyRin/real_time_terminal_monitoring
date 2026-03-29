@@ -13,14 +13,15 @@ COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
 COPY bin/rtt_evaluate.py /opt/rtt/bin/rtt_evaluate.py
 COPY rules/default_rules.yaml /opt/rtt/rules/default_rules.yaml
 
-# Setup RTT runtime directories and rules
-RUN mkdir -p /root/.rtt/logs /root/.rtt/rules/llm_generated /root/.rtt/reports && \
-    cp /opt/rtt/rules/default_rules.yaml /root/.rtt/rules/default_rules.yaml && \
-    touch /root/.rtt/logs/commands.jsonl /root/.rtt/logs/alerts.jsonl
+# Create base directories (volumes will mount over these)
+RUN mkdir -p /root/.rtt/logs /root/.rtt/rules/llm_generated /root/.rtt/reports
 
-# Configure bash to source the RTT hook, with explicit evaluate path
+# Entrypoint seeds default rules + logs if volume is empty
+COPY web/entrypoint.sh /opt/rtt/entrypoint.sh
+RUN chmod +x /opt/rtt/entrypoint.sh
+
+# Configure bash to source the RTT hook
 RUN echo 'export RTT_EVALUATE=/opt/rtt/bin/rtt_evaluate.py' >> /root/.bashrc && \
     echo 'source /opt/rtt/hooks/rtt_hook.sh' >> /root/.bashrc
 
-# Container stays alive; host connects via docker exec
-CMD ["tail", "-f", "/dev/null"]
+ENTRYPOINT ["/opt/rtt/entrypoint.sh"]

@@ -18,9 +18,14 @@ import sys
 import termios
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+import yaml
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+
+# Add project root to path for utils
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 
 app = FastAPI(title="RTT Web Dashboard")
 
@@ -40,6 +45,7 @@ class EventBroadcaster:
     async def start(self):
         self._tasks.append(asyncio.create_task(self._tail("commands")))
         self._tasks.append(asyncio.create_task(self._tail("alerts")))
+        self._tasks.append(asyncio.create_task(self._tail("diffs")))
 
     async def stop(self):
         for t in self._tasks:
@@ -47,7 +53,8 @@ class EventBroadcaster:
 
     async def _tail(self, file_type: str):
         path = f"/root/.rtt/logs/{file_type}.jsonl"
-        event_type = "alert" if file_type == "alerts" else "command"
+        type_map = {"alerts": "alert", "commands": "command", "diffs": "diff"}
+        event_type = type_map.get(file_type, file_type)
 
         while True:
             try:
@@ -253,23 +260,461 @@ async def events_ws(websocket: WebSocket):
 
 
 # ---------------------------------------------------------------------------
-# API — rules listing
+# API — rules listing and management
 # ---------------------------------------------------------------------------
+
+def _load_all_container_rules():
+    """Load all YAML rules from the container."""
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         "cat /root/.rtt/rules/*.yaml /root/.rtt/rules/**/*.yaml 2>/dev/null"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0 and not result.stdout.strip():
+        return None
+    try:
+        rules = yaml.safe_load(result.stdout)
+        return rules if isinstance(rules, list) else []
+    except Exception:
+        return []
+
 
 @app.get("/api/rules")
 async def get_rules():
+    rules = _load_all_container_rules()
+    if rules is None:
+        return JSONResponse({"error": "Could not read rules"}, status_code=500)
+    return JSONResponse({"rules": rules, "count": len(rules)})
+
+
+@app.post("/api/rules/add")
+async def add_rule(request: Request):
+    """Add a new rule to the container's custom rules file."""
+    body = await request.json()
+    rule = body.get("rule")
+    if not rule or not isinstance(rule, dict):
+        return JSONResponse({"error": "Missing 'rule' in body"}, status_code=400)
+
+    # Validate required fields
+    if "id" not in rule or "pattern" not in rule:
+        return JSONResponse({"error": "Rule must have 'id' and 'pattern'"}, status_code=400)
+
+    # Validate regex
+    import re
+    try:
+        if rule.get("type") == "sequence":
+            for p in rule.get("sequence_patterns", []):
+                re.compile(p)
+        else:
+            re.compile(rule["pattern"])
+    except re.error as e:
+        return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
+
+    # Append to custom_rules.yaml in the container
+    rule_yaml = yaml.dump([rule], default_flow_style=False)
+    # Use docker exec to append
     result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/rules/default_rules.yaml"],
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         f"mkdir -p /root/.rtt/rules && cat >> /root/.rtt/rules/custom_rules.yaml << 'RULEEOF'\n{rule_yaml}RULEEOF"],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
-        return JSONResponse({"error": "Could not read rules"}, status_code=500)
+        return JSONResponse({"error": f"Failed to save rule: {result.stderr}"}, status_code=500)
+
+    return JSONResponse({"status": "ok", "rule": rule})
+
+
+@app.post("/api/rules/add-yaml")
+async def add_rule_yaml(request: Request):
+    """Add rules from raw YAML text (used by the chat rule builder)."""
+    body = await request.json()
+    yaml_text = body.get("yaml_text", "")
+    if not yaml_text:
+        return JSONResponse({"error": "No YAML provided"}, status_code=400)
+
     try:
-        import yaml
-        rules = yaml.safe_load(result.stdout)
-        return JSONResponse({"rules": rules, "count": len(rules)})
-    except Exception:
-        return JSONResponse({"raw": result.stdout})
+        rules = yaml.safe_load(yaml_text)
+    except yaml.YAMLError as e:
+        return JSONResponse({"error": f"Invalid YAML: {e}"}, status_code=400)
+
+    # Handle single rule dict or list
+    if isinstance(rules, dict):
+        rules = [rules]
+    if not isinstance(rules, list):
+        return JSONResponse({"error": "YAML must be a rule or list of rules"}, status_code=400)
+
+    import re
+    added = []
+    for rule in rules:
+        if not isinstance(rule, dict) or "id" not in rule:
+            continue
+        # Validate regex
+        try:
+            if rule.get("type") == "sequence":
+                for p in rule.get("sequence_patterns", []):
+                    re.compile(p)
+            elif "pattern" in rule:
+                re.compile(rule["pattern"])
+            else:
+                continue
+        except re.error as e:
+            return JSONResponse({"error": f"Invalid regex in rule '{rule.get('id')}': {e}"}, status_code=400)
+        added.append(rule)
+
+    if not added:
+        return JSONResponse({"error": "No valid rules found in YAML"}, status_code=400)
+
+    # Append to custom_rules.yaml in the container
+    rule_yaml = yaml.dump(added, default_flow_style=False)
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         f"cat >> /root/.rtt/rules/custom_rules.yaml << 'RULEEOF'\n{rule_yaml}RULEEOF"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return JSONResponse({"error": f"Failed to save: {result.stderr}"}, status_code=500)
+
+    return JSONResponse({"status": "ok", "added": len(added), "rules": added})
+
+
+@app.delete("/api/rules/{rule_id}")
+async def delete_rule(rule_id: str):
+    """Delete a rule by ID from all YAML files in the container."""
+    # Load all yaml files, remove the rule, rewrite
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         "find /root/.rtt/rules -name '*.yaml' -type f"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return JSONResponse({"error": "Could not list rule files"}, status_code=500)
+
+    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    found = False
+
+    for filepath in files:
+        # Read file
+        read_result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
+            capture_output=True, text=True,
+        )
+        if read_result.returncode != 0:
+            continue
+        try:
+            rules = yaml.safe_load(read_result.stdout)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(rules, list):
+            continue
+
+        original_len = len(rules)
+        rules = [r for r in rules if not (isinstance(r, dict) and r.get("id") == rule_id)]
+
+        if len(rules) < original_len:
+            found = True
+            # Rewrite the file
+            new_yaml = yaml.dump(rules, default_flow_style=False) if rules else ""
+            if rules:
+                subprocess.run(
+                    ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+                     f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
+                    capture_output=True, text=True,
+                )
+            else:
+                # Remove empty file
+                subprocess.run(
+                    ["docker", "exec", CONTAINER_NAME, "rm", filepath],
+                    capture_output=True, text=True,
+                )
+
+    if not found:
+        return JSONResponse({"error": f"Rule '{rule_id}' not found"}, status_code=404)
+    return JSONResponse({"status": "ok", "deleted": rule_id})
+
+
+@app.put("/api/rules/{rule_id}")
+async def update_rule(rule_id: str, request: Request):
+    """Update a rule by ID. Replaces the rule in-place."""
+    body = await request.json()
+    updated_rule = body.get("rule")
+    if not updated_rule or not isinstance(updated_rule, dict):
+        return JSONResponse({"error": "Missing 'rule' in body"}, status_code=400)
+
+    # Validate regex
+    import re
+    try:
+        if updated_rule.get("type") == "sequence":
+            for p in updated_rule.get("sequence_patterns", []):
+                re.compile(p)
+        elif "pattern" in updated_rule:
+            re.compile(updated_rule["pattern"])
+    except re.error as e:
+        return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
+
+    # Find and replace in yaml files
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         "find /root/.rtt/rules -name '*.yaml' -type f"],
+        capture_output=True, text=True,
+    )
+    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    found = False
+
+    for filepath in files:
+        read_result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
+            capture_output=True, text=True,
+        )
+        if read_result.returncode != 0:
+            continue
+        try:
+            rules = yaml.safe_load(read_result.stdout)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(rules, list):
+            continue
+
+        for i, r in enumerate(rules):
+            if isinstance(r, dict) and r.get("id") == rule_id:
+                rules[i] = updated_rule
+                found = True
+                break
+
+        if found:
+            new_yaml = yaml.dump(rules, default_flow_style=False)
+            subprocess.run(
+                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+                 f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
+                capture_output=True, text=True,
+            )
+            break
+
+    if not found:
+        return JSONResponse({"error": f"Rule '{rule_id}' not found"}, status_code=404)
+    return JSONResponse({"status": "ok", "rule": updated_rule})
+
+
+# ---------------------------------------------------------------------------
+# API — Diffs and Behavior Analysis
+# ---------------------------------------------------------------------------
+
+@app.get("/api/diffs")
+async def get_diffs(hours: int = 24):
+    """Return recent file diffs from the container."""
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return JSONResponse({"diffs": [], "count": 0})
+
+    from datetime import datetime, timedelta, timezone
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    diffs = []
+    for line in result.stdout.strip().split("\n"):
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+            ts_str = entry.get("ts", "")
+            ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            if ts >= cutoff:
+                # Don't send full diff_text to frontend (can be huge)
+                entry["diff_text_preview"] = (entry.get("diff_text", ""))[:500]
+                if "diff_text" in entry:
+                    del entry["diff_text"]
+                diffs.append(entry)
+        except (json.JSONDecodeError, ValueError):
+            continue
+
+    return JSONResponse({"diffs": diffs, "count": len(diffs)})
+
+
+@app.post("/api/behavior")
+async def behavior_analysis(request: Request):
+    """Run behavior analysis on command logs + diffs + alerts."""
+    body = await request.json()
+    session_id = body.get("session_id")
+    hours = body.get("hours", 24)
+
+    # Load data from container
+    def _load_container_jsonl(filename):
+        r = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", f"/root/.rtt/logs/{filename}"],
+            capture_output=True, text=True,
+        )
+        entries = []
+        if r.returncode == 0:
+            from datetime import datetime as dt, timedelta, timezone
+            cutoff = dt.now(timezone.utc) - timedelta(hours=hours)
+            for line in r.stdout.strip().split("\n"):
+                if not line:
+                    continue
+                try:
+                    e = json.loads(line)
+                    ts_str = e.get("ts", "")
+                    ts = dt.fromisoformat(ts_str.replace("Z", "+00:00"))
+                    if ts >= cutoff:
+                        if session_id and e.get("session_id") != session_id:
+                            continue
+                        entries.append(e)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+        return entries
+
+    commands = _load_container_jsonl("commands.jsonl")
+    diffs = _load_container_jsonl("diffs.jsonl")
+    alerts = _load_container_jsonl("alerts.jsonl")
+
+    if not commands and not diffs and not alerts:
+        return JSONResponse({"error": "No data found for the specified filters."})
+
+    # Format for LLM
+    def fmt_cmds(cmds):
+        if not cmds:
+            return "No commands recorded."
+        lines = [f"  [{c.get('ts','?')}] ({c.get('cwd','?')}) $ {c.get('cmd','?')}" for c in cmds[-500:]]
+        return "\n".join(lines)
+
+    def fmt_diffs(ds):
+        if not ds:
+            return "No file changes recorded."
+        parts = []
+        for d in ds[-20:]:
+            summary = d.get("diff_summary")
+            if summary:
+                detail = f"Summary: {summary}"
+            else:
+                dt_text = d.get("diff_text", "")[:500]
+                detail = f"Diff: {dt_text}"
+            parts.append(f"  [{d.get('ts','?')}] {d.get('cmd','?')} -> {d.get('file_path','?')}\n    +{d.get('diff_lines_added',0)} -{d.get('diff_lines_removed',0)} lines\n    {detail}")
+        return "\n".join(parts)
+
+    def fmt_alerts(als):
+        if not als:
+            return "No alerts fired."
+        return "\n".join(f"  [{a.get('ts','?')}] [{a.get('severity','?').upper()}] {a.get('rule_id','?')}: {a.get('description','?')}\n    Command: {a.get('command','?')}" for a in als)
+
+    session_label = f", session {session_id}" if session_id else f", last {hours}h"
+    prompt = f"""## Command Log ({len(commands)} commands{session_label})
+
+{fmt_cmds(commands)}
+
+## File Changes ({len(diffs)} edits)
+
+{fmt_diffs(diffs)}
+
+## Security Alerts ({len(alerts)} fired)
+
+{fmt_alerts(alerts)}
+
+Produce the behavioral analysis as JSON."""
+
+    behavior_system = """\
+You are a security analyst producing a behavioral profile of a terminal user \
+session for a DEFENSIVE monitoring system. Respond with JSON containing:
+- "summary": 2-4 sentence narrative
+- "suspiciousness_score": integer 0-100 (0-20=normal, 21-40=unusual, 41-60=concerning, 61-80=suspicious, 81-100=malicious)
+- "score_reasoning": one sentence explaining the score
+- "connections": list of 0-5 objects with "description" and "relevance" (low/medium/high)
+Be calibrated: normal git/docker/python workflows score 0-10."""
+
+    try:
+        from utils.llm_api import anthropic_completion
+        response = anthropic_completion(
+            prompt=prompt,
+            model="claude-sonnet-4-5-20250929",
+            max_tokens=2048,
+            temperature=0.3,
+            system=behavior_system,
+            prefill="{",
+        )
+        result = json.loads(response)
+        result["metadata"] = {
+            "commands_analyzed": len(commands),
+            "diffs_analyzed": len(diffs),
+            "alerts_analyzed": len(alerts),
+        }
+        return JSONResponse(result)
+    except json.JSONDecodeError:
+        return JSONResponse({"error": "Failed to parse LLM response"}, status_code=500)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+
+# ---------------------------------------------------------------------------
+# API — Chat rule builder (LLM-powered)
+# ---------------------------------------------------------------------------
+
+RULE_BUILDER_SYSTEM = """\
+You are a detection rule engineer for RTT (Real-Time Terminal Monitoring), \
+a DEFENSIVE terminal command monitoring system.
+
+You help users create YAML-based detection rules. Each rule has:
+- id: short_snake_case identifier
+- description: what the rule detects
+- pattern: Python regex pattern
+- severity: low | medium | high | critical
+- tags: list of category tags
+
+For sequence rules (multi-step detection), also include:
+- type: sequence
+- sequence_patterns: list of regex patterns matched in order
+- window: number of recent commands to check
+
+When the user describes what they want to detect, respond with:
+1. A brief explanation of your approach
+2. The YAML rule in a ```yaml code block
+3. Example commands that WOULD trigger it
+4. Example commands that would NOT trigger it (false positive check)
+
+When the user asks you to edit a rule, show the updated YAML.
+Always use valid Python regex syntax. Be specific to minimize false positives."""
+
+
+@app.post("/api/chat")
+async def chat_rule_builder(request: Request):
+    """Chat endpoint for LLM-powered rule building."""
+    body = await request.json()
+    messages = body.get("messages", [])
+    if not messages:
+        return JSONResponse({"error": "No messages provided"}, status_code=400)
+
+    # Include current rules as context
+    current_rules = _load_all_container_rules()
+    rules_context = ""
+    if current_rules:
+        rules_context = f"\n\nCurrent active rules (avoid duplicating these):\n```yaml\n{yaml.dump(current_rules, default_flow_style=False)[:3000]}\n```"
+
+    # Build the prompt from message history
+    # Messages format: [{"role": "user"|"assistant", "content": "..."}]
+    last_user_msg = messages[-1]["content"] if messages[-1]["role"] == "user" else ""
+
+    # For multi-turn, build a single prompt with conversation history
+    if len(messages) > 1:
+        history = "\n".join(
+            f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}"
+            for m in messages[:-1]
+        )
+        prompt = f"Previous conversation:\n{history}\n\nUser: {last_user_msg}{rules_context}"
+    else:
+        prompt = f"{last_user_msg}{rules_context}"
+
+    try:
+        from utils.llm_api import anthropic_completion
+
+        response = anthropic_completion(
+            prompt=prompt,
+            model="claude-sonnet-4-5-20250929",
+            max_tokens=2048,
+            temperature=0.3,
+            system=RULE_BUILDER_SYSTEM,
+        )
+        return JSONResponse({"response": response})
+    except FileNotFoundError as e:
+        return JSONResponse({"error": f"API key not found: {e}"}, status_code=500)
+    except Exception as e:
+        return JSONResponse({"error": f"LLM error: {e}"}, status_code=500)
 
 
 # ---------------------------------------------------------------------------

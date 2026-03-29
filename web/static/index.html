@@ -34,6 +34,8 @@
                 <button class="dash-tab active" data-tab="alerts">Alerts <span class="alert-count" id="alertBadge">0</span></button>
                 <button class="dash-tab" data-tab="commands">Command Log</button>
                 <button class="dash-tab" data-tab="rules">Rules</button>
+                <button class="dash-tab" data-tab="builder">Rule Builder</button>
+                <button class="dash-tab" data-tab="behavior">Behavior</button>
             </div>
 
             <!-- Alerts tab -->
@@ -54,6 +56,39 @@
             <div class="dash-content" id="tab-rules">
                 <div class="rules-panel" id="rulesPanel">
                     <div class="empty-state" id="rulesLoading">Loading rules...</div>
+                </div>
+            </div>
+
+            <!-- Behavior tab -->
+            <div class="dash-content" id="tab-behavior">
+                <div class="behavior-panel">
+                    <div class="behavior-controls">
+                        <div class="behavior-field">
+                            <label>Time range (hours)</label>
+                            <input type="number" id="behaviorHours" value="24" min="1" max="720">
+                        </div>
+                        <div class="behavior-field">
+                            <label>Session ID (optional)</label>
+                            <input type="text" id="behaviorSession" placeholder="All sessions">
+                        </div>
+                        <button class="behavior-analyze-btn" id="behaviorAnalyzeBtn">Analyze</button>
+                    </div>
+                    <div class="behavior-results" id="behaviorResults">
+                        <div class="empty-state">Click "Analyze" to run behavioral analysis on recent activity.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rule Builder tab -->
+            <div class="dash-content" id="tab-builder">
+                <div class="chat-panel">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="chat-msg system">Describe what you want to detect, e.g. "I want an alert when someone runs wget to download a script and pipes it to bash"</div>
+                    </div>
+                    <div class="chat-input-area">
+                        <textarea class="chat-input" id="chatInput" placeholder="Describe a detection rule..." rows="2"></textarea>
+                        <button class="chat-send-btn" id="chatSendBtn">Send</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -345,7 +380,6 @@
                 groups[category].push(rule);
             }
 
-            // Sort groups, sort rules within by severity
             const sortedCategories = Object.keys(groups).sort();
             for (const cat of sortedCategories) {
                 groups[cat].sort((a, b) => (severityOrder[a.severity] || 3) - (severityOrder[b.severity] || 3));
@@ -359,44 +393,352 @@
                 section.appendChild(header);
 
                 for (const rule of groups[cat]) {
-                    const sev = (rule.severity || 'medium').toLowerCase();
-                    const ruleType = rule.type === 'sequence' ? 'sequence' : 'pattern';
-
-                    const card = document.createElement('div');
-                    card.className = `rule-card ${sev}`;
-
-                    let patternHtml;
-                    if (rule.type === 'sequence') {
-                        const steps = (rule.sequence_patterns || []).map((p, i) =>
-                            `<span class="rule-step"><span class="rule-step-num">${i + 1}.</span> <code>${escapeHtml(p)}</code></span>`
-                        ).join('');
-                        patternHtml = `<div class="rule-sequence">${steps}<span class="rule-window">window: last ${rule.window || 10} cmds</span></div>`;
-                    } else {
-                        patternHtml = `<div class="rule-pattern"><code>${escapeHtml(rule.pattern || '')}</code></div>`;
-                    }
-
-                    const tagsHtml = (rule.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
-
-                    card.innerHTML = `
-                        <div class="rule-header">
-                            <div class="rule-title">
-                                <span class="rule-type-badge ${ruleType}">${ruleType}</span>
-                                <span class="rule-id">${escapeHtml(rule.id || '')}</span>
-                            </div>
-                            <span class="alert-severity ${sev}">${escapeHtml(sev)}</span>
-                        </div>
-                        <div class="rule-desc">${escapeHtml(rule.description || '')}</div>
-                        ${patternHtml}
-                        <div class="rule-tags">${tagsHtml}</div>
-                    `;
-                    section.appendChild(card);
+                    section.appendChild(createRuleCard(rule));
                 }
 
                 rulesPanel.appendChild(section);
             }
         }
 
+        function createRuleCard(rule) {
+            const sev = (rule.severity || 'medium').toLowerCase();
+            const ruleType = rule.type === 'sequence' ? 'sequence' : 'pattern';
+            const card = document.createElement('div');
+            card.className = `rule-card ${sev}`;
+
+            let patternHtml;
+            if (rule.type === 'sequence') {
+                const steps = (rule.sequence_patterns || []).map((p, i) =>
+                    `<span class="rule-step"><span class="rule-step-num">${i + 1}.</span> <code>${escapeHtml(p)}</code></span>`
+                ).join('');
+                patternHtml = `<div class="rule-sequence">${steps}<span class="rule-window">window: last ${rule.window || 10} cmds</span></div>`;
+            } else {
+                patternHtml = `<div class="rule-pattern"><code>${escapeHtml(rule.pattern || '')}</code></div>`;
+            }
+
+            const tagsHtml = (rule.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+
+            card.innerHTML = `
+                <div class="rule-header">
+                    <div class="rule-title">
+                        <span class="rule-type-badge ${ruleType}">${ruleType}</span>
+                        <span class="rule-id">${escapeHtml(rule.id || '')}</span>
+                    </div>
+                    <div class="rule-actions">
+                        <button class="rule-action-btn edit-btn" title="Edit">Edit</button>
+                        <button class="rule-action-btn delete-btn" title="Delete">Del</button>
+                        <span class="alert-severity ${sev}">${escapeHtml(sev)}</span>
+                    </div>
+                </div>
+                <div class="rule-desc">${escapeHtml(rule.description || '')}</div>
+                ${patternHtml}
+                <div class="rule-tags">${tagsHtml}</div>
+            `;
+
+            // Delete handler
+            card.querySelector('.delete-btn').addEventListener('click', async () => {
+                if (!confirm(`Delete rule "${rule.id}"?`)) return;
+                const resp = await fetch(`/api/rules/${encodeURIComponent(rule.id)}`, {method: 'DELETE'});
+                const data = await resp.json();
+                if (data.error) { alert('Error: ' + data.error); return; }
+                card.style.animation = 'fadeOut 0.2s ease-out';
+                setTimeout(() => { card.remove(); loadRules(); }, 200);
+            });
+
+            // Edit handler — replace card with inline editor
+            card.querySelector('.edit-btn').addEventListener('click', () => {
+                openRuleEditor(card, rule);
+            });
+
+            return card;
+        }
+
+        function openRuleEditor(card, rule) {
+            const editor = document.createElement('div');
+            editor.className = 'rule-editor';
+
+            const isSequence = rule.type === 'sequence';
+            const severities = ['low', 'medium', 'high', 'critical'];
+
+            editor.innerHTML = `
+                <div class="editor-row">
+                    <label>ID</label>
+                    <input type="text" class="editor-input" name="id" value="${escapeHtml(rule.id || '')}" readonly>
+                </div>
+                <div class="editor-row">
+                    <label>Description</label>
+                    <input type="text" class="editor-input" name="description" value="${escapeHtml(rule.description || '')}">
+                </div>
+                <div class="editor-row">
+                    <label>${isSequence ? 'Patterns (one per line)' : 'Pattern (regex)'}</label>
+                    <textarea class="editor-input editor-textarea" name="pattern">${
+                        isSequence
+                            ? (rule.sequence_patterns || []).join('\n')
+                            : escapeHtml(rule.pattern || '')
+                    }</textarea>
+                </div>
+                <div class="editor-row-inline">
+                    <div class="editor-row">
+                        <label>Severity</label>
+                        <select class="editor-input" name="severity">
+                            ${severities.map(s => `<option value="${s}" ${s === (rule.severity||'medium') ? 'selected' : ''}>${s}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="editor-row">
+                        <label>Tags (comma-sep)</label>
+                        <input type="text" class="editor-input" name="tags" value="${(rule.tags || []).join(', ')}">
+                    </div>
+                    ${isSequence ? `<div class="editor-row"><label>Window</label><input type="number" class="editor-input" name="window" value="${rule.window || 10}"></div>` : ''}
+                </div>
+                <div class="editor-buttons">
+                    <button class="editor-save-btn">Save</button>
+                    <button class="editor-cancel-btn">Cancel</button>
+                    <span class="editor-status"></span>
+                </div>
+            `;
+
+            card.replaceWith(editor);
+
+            // Cancel
+            editor.querySelector('.editor-cancel-btn').addEventListener('click', () => {
+                const newCard = createRuleCard(rule);
+                editor.replaceWith(newCard);
+            });
+
+            // Save
+            editor.querySelector('.editor-save-btn').addEventListener('click', async () => {
+                const status = editor.querySelector('.editor-status');
+                const updated = {
+                    id: editor.querySelector('[name=id]').value,
+                    description: editor.querySelector('[name=description]').value,
+                    severity: editor.querySelector('[name=severity]').value,
+                    tags: editor.querySelector('[name=tags]').value.split(',').map(t => t.trim()).filter(Boolean),
+                };
+
+                if (isSequence) {
+                    updated.type = 'sequence';
+                    updated.sequence_patterns = editor.querySelector('[name=pattern]').value.split('\n').map(l => l.trim()).filter(Boolean);
+                    updated.window = parseInt(editor.querySelector('[name=window]').value) || 10;
+                } else {
+                    updated.pattern = editor.querySelector('[name=pattern]').value;
+                }
+
+                status.textContent = 'Saving...';
+                const resp = await fetch(`/api/rules/${encodeURIComponent(rule.id)}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({rule: updated}),
+                });
+                const data = await resp.json();
+                if (data.error) {
+                    status.textContent = 'Error: ' + data.error;
+                    status.style.color = 'var(--severity-critical)';
+                } else {
+                    const newCard = createRuleCard(updated);
+                    editor.replaceWith(newCard);
+                    loadRules();
+                }
+            });
+        }
+
         loadRules();
+
+        // =====================================================================
+        // Behavior Analysis
+        // =====================================================================
+        const behaviorResults = document.getElementById('behaviorResults');
+        const behaviorAnalyzeBtn = document.getElementById('behaviorAnalyzeBtn');
+
+        behaviorAnalyzeBtn.addEventListener('click', async () => {
+            const hours = parseInt(document.getElementById('behaviorHours').value) || 24;
+            const sessionId = document.getElementById('behaviorSession').value.trim() || null;
+
+            behaviorResults.innerHTML = '<div class="behavior-loading">Analyzing behavior... (this may take 10-30 seconds)</div>';
+            behaviorAnalyzeBtn.disabled = true;
+
+            try {
+                const resp = await fetch('/api/behavior', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({hours, session_id: sessionId}),
+                });
+                const data = await resp.json();
+
+                if (data.error) {
+                    behaviorResults.innerHTML = `<div class="empty-state">Error: ${escapeHtml(data.error)}</div>`;
+                } else {
+                    renderBehavior(data);
+                }
+            } catch (e) {
+                behaviorResults.innerHTML = `<div class="empty-state">Error: Could not reach server</div>`;
+            }
+            behaviorAnalyzeBtn.disabled = false;
+        });
+
+        function renderBehavior(data) {
+            const score = data.suspiciousness_score || 0;
+            let scoreClass = 'score-low';
+            if (score > 60) scoreClass = 'score-critical';
+            else if (score > 40) scoreClass = 'score-high';
+            else if (score > 20) scoreClass = 'score-medium';
+
+            const meta = data.metadata || {};
+            const connections = (data.connections || []).map(c => {
+                const rel = (c.relevance || 'low').toLowerCase();
+                return `<div class="connection-item ${rel}">
+                    <span class="connection-relevance">${escapeHtml(rel)}</span>
+                    <span class="connection-desc">${escapeHtml(c.description || '')}</span>
+                </div>`;
+            }).join('');
+
+            behaviorResults.innerHTML = `
+                <div class="behavior-score-section">
+                    <div class="score-gauge ${scoreClass}">
+                        <div class="score-fill" style="width: ${score}%"></div>
+                        <span class="score-value">${score}</span>
+                    </div>
+                    <div class="score-label">Suspiciousness Score (0-100)</div>
+                    <div class="score-reasoning">${escapeHtml(data.score_reasoning || '')}</div>
+                </div>
+                <div class="behavior-summary-section">
+                    <div class="behavior-section-title">Summary</div>
+                    <div class="behavior-summary-text">${escapeHtml(data.summary || 'No summary available.')}</div>
+                </div>
+                ${connections ? `
+                <div class="behavior-connections-section">
+                    <div class="behavior-section-title">Connections to Investigate</div>
+                    ${connections}
+                </div>` : ''}
+                <div class="behavior-meta">
+                    Commands: ${meta.commands_analyzed || 0} |
+                    File changes: ${meta.diffs_analyzed || 0} |
+                    Alerts: ${meta.alerts_analyzed || 0}
+                </div>
+            `;
+        }
+
+        // =====================================================================
+        // Rule Builder Chat
+        // =====================================================================
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const chatSendBtn = document.getElementById('chatSendBtn');
+
+        let chatHistory = []; // {role, content}
+        let lastProposedRule = null;
+
+        function addChatMessage(role, content) {
+            const msg = document.createElement('div');
+            msg.className = `chat-msg ${role}`;
+
+            if (role === 'assistant') {
+                // Render YAML blocks with "Add Rule" buttons
+                const parts = content.split(/(```yaml[\s\S]*?```)/g);
+                let html = '';
+                for (const part of parts) {
+                    const yamlMatch = part.match(/```yaml\n([\s\S]*?)```/);
+                    if (yamlMatch) {
+                        const yamlContent = yamlMatch[1].trim();
+                        const escapedYaml = escapeHtml(yamlContent);
+                        html += `<div class="chat-yaml-block"><pre><code>${escapedYaml}</code></pre>`
+                             + `<button class="chat-add-rule-btn" data-yaml="${btoa(unescape(encodeURIComponent(yamlContent)))}">Add Rule</button></div>`;
+                    } else {
+                        // Simple markdown-ish rendering
+                        html += escapeHtml(part)
+                            .replace(/\n/g, '<br>')
+                            .replace(/`([^`]+)`/g, '<code>$1</code>');
+                    }
+                }
+                msg.innerHTML = html;
+            } else {
+                msg.textContent = content;
+            }
+
+            chatMessages.appendChild(msg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Attach "Add Rule" button handlers
+            msg.querySelectorAll('.chat-add-rule-btn').forEach(btn => {
+                btn.addEventListener('click', () => addRuleFromYaml(btn.dataset.yaml, btn));
+            });
+        }
+
+        async function addRuleFromYaml(b64yaml, btn) {
+            try {
+                const yamlText = decodeURIComponent(escape(atob(b64yaml)));
+                // Parse YAML on server side by sending to add endpoint
+                // First, do a simple client-side parse attempt
+                const resp = await fetch('/api/rules/add-yaml', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({yaml_text: yamlText}),
+                });
+                const data = await resp.json();
+                if (data.error) {
+                    btn.textContent = 'Error: ' + data.error;
+                    btn.style.background = 'var(--severity-critical)';
+                } else {
+                    btn.textContent = 'Added!';
+                    btn.style.background = 'var(--severity-low)';
+                    btn.disabled = true;
+                    loadRules(); // refresh rules tab
+                }
+            } catch (e) {
+                btn.textContent = 'Error';
+                btn.style.background = 'var(--severity-critical)';
+            }
+        }
+
+        async function sendChat() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            chatInput.value = '';
+            chatInput.disabled = true;
+            chatSendBtn.disabled = true;
+
+            addChatMessage('user', text);
+            chatHistory.push({role: 'user', content: text});
+
+            // Show loading
+            const loading = document.createElement('div');
+            loading.className = 'chat-msg assistant chat-loading';
+            loading.textContent = 'Thinking...';
+            chatMessages.appendChild(loading);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const resp = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({messages: chatHistory}),
+                });
+                const data = await resp.json();
+                loading.remove();
+
+                if (data.error) {
+                    addChatMessage('system', 'Error: ' + data.error);
+                } else {
+                    chatHistory.push({role: 'assistant', content: data.response});
+                    addChatMessage('assistant', data.response);
+                }
+            } catch (e) {
+                loading.remove();
+                addChatMessage('system', 'Error: Could not reach server');
+            }
+
+            chatInput.disabled = false;
+            chatSendBtn.disabled = false;
+            chatInput.focus();
+        }
+
+        chatSendBtn.addEventListener('click', sendChat);
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChat();
+            }
+        });
     })();
     </script>
 </body>
