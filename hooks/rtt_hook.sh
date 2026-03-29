@@ -368,14 +368,40 @@ _rtt_show_eval_result() {
     summary="$(echo "$result" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('summary',''))" 2>/dev/null)" || summary=""
     warn="$(echo "$result" | python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('warn',False))" 2>/dev/null)" || warn="False"
 
-    if [[ "$warn" == "True" ]]; then
-        echo -e "\033[1;31m[RTT BLOCKED]\033[0m \033[31mSuspicious file change detected in $(basename "$exec_file"):\033[0m" >&2
-        echo -e "  \033[33m${summary}\033[0m" >&2
-        echo -e "  \033[31mAssessment: ${suspiciousness}\033[0m" >&2
-        echo -e "  \033[33mProceeding with caution.\033[0m" >&2
-    else
-        echo -e "\033[32m[rtt]\033[0m Diff eval for $(basename "$exec_file"): [${suspiciousness}] ${summary}" >&2
-    fi
+    case "$suspiciousness" in
+        malicious|suspicious)
+            echo -e "\033[1;31m[RTT BLOCKED]\033[0m \033[31mSuspicious file change detected in $(basename "$exec_file"):\033[0m" >&2
+            echo -e "  \033[33m${summary}\033[0m" >&2
+            echo -e "  \033[31mAssessment: ${suspiciousness}\033[0m" >&2
+            echo -e "" >&2
+            echo -e "  \033[1;31mExecution blocked.\033[0m Run again to override." >&2
+            # Block by returning non-zero — the DEBUG trap can't actually prevent
+            # execution, so we use a lock file approach instead
+            local block_marker="${_RTT_PENDING_EVAL_DIR}/block_$(echo "$exec_file" | md5sum | cut -d' ' -f1)"
+            if [[ ! -f "$block_marker" ]]; then
+                # First attempt — block by creating marker
+                echo "$exec_file" > "$block_marker"
+                # Kill the pending command by sending empty to the terminal
+                kill -INT $$ 2>/dev/null
+                return
+            else
+                # Second attempt — user is overriding, remove marker and proceed
+                rm -f "$block_marker"
+                echo -e "  \033[33mOverride accepted. Proceeding.\033[0m" >&2
+            fi
+            ;;
+        notable)
+            echo -e "\033[1;33m[RTT CAUTION]\033[0m File change in $(basename "$exec_file"):" >&2
+            echo -e "  \033[33m${summary}\033[0m" >&2
+            echo -e "  \033[33mAssessment: ${suspiciousness}. Proceeding with caution.\033[0m" >&2
+            ;;
+        benign)
+            # Silent for benign — no terminal output
+            ;;
+        *)
+            echo -e "\033[32m[rtt]\033[0m Diff eval for $(basename "$exec_file"): [${suspiciousness}] ${summary}" >&2
+            ;;
+    esac
 }
 
 # --- PROMPT_COMMAND: fires after each command completes ---

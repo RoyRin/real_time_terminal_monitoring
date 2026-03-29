@@ -131,10 +131,12 @@
             tab.innerHTML = `<span class="tab-label">Terminal ${id}</span><span class="tab-close" title="Close">&times;</span>`;
             tabsEl.appendChild(tab);
 
-            // Container div for xterm
+            // Container div for xterm — always start active so xterm can measure
             const containerDiv = document.createElement('div');
-            containerDiv.className = 'term-container' + (Object.keys(terminals).length === 0 ? ' active' : '');
+            containerDiv.className = 'term-container active';
             containerDiv.dataset.id = id;
+            // Deactivate all others first
+            containersEl.querySelectorAll('.term-container').forEach(c => c.classList.remove('active'));
             containersEl.appendChild(containerDiv);
 
             // xterm instance
