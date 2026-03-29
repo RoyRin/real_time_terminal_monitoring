@@ -18,7 +18,7 @@ RTT_LOG_FILE="${RTT_LOG_DIR}/commands.jsonl"
 RTT_EVALUATE="${RTT_EVALUATE:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../bin/rtt_evaluate.py}"
 RTT_SESSION_ID="$$"
 RTT_USER="$(whoami)"
-RTT_TTY="$(tty 2>/dev/null || echo unknown)"
+RTT_TTY="$(tty 2>/dev/null | tr -d '\n' || echo unknown)"
 
 # Ensure log directory exists
 mkdir -p "${RTT_LOG_DIR}"
@@ -74,9 +74,14 @@ _rtt_preexec() {
     # Get the command being executed
     local cmd="${BASH_COMMAND}"
 
-    # Skip our own internal functions and common harmless commands
+    # Skip our own internal functions, setup commands, and PROMPT_COMMAND assignments
     case "$cmd" in
         _rtt_*|_RTT_*) return ;;
+        'PROMPT_COMMAND='*) return ;;
+        'source '*rtt_hook*) return ;;
+        *'[[ -z "$PROMPT_COMMAND" ]]'*) return ;;
+        *'[[ "$PROMPT_COMMAND" != '*) return ;;
+        'echo "[rtt]'*) return ;;
     esac
 
     # Store for dedup in PROMPT_COMMAND

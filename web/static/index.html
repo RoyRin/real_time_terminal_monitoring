@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTT - Real-Time Terminal Monitoring</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>RTT &mdash; Real-Time Terminal Monitoring</h1>
+            <div class="status">
+                <span><span class="status-dot" id="evtStatus"></span>Events</span>
+                <span id="cmdCount">0 commands</span>
+                <span id="alertTotal">0 alerts</span>
+            </div>
+        </div>
+
+        <!-- Left: Terminal panel with tabs -->
+        <div class="terminal-panel">
+            <div class="terminal-tab-bar">
+                <div class="terminal-tabs" id="terminalTabs"></div>
+                <button class="tab-add-btn" id="addTermBtn" title="New terminal">+</button>
+            </div>
+            <div class="terminal-containers" id="terminalContainers"></div>
+        </div>
+
+        <!-- Right: Dashboard with tab switcher -->
+        <div class="dashboard-panel">
+            <div class="dash-tab-bar">
+                <button class="dash-tab active" data-tab="alerts">Alerts <span class="alert-count" id="alertBadge">0</span></button>
+                <button class="dash-tab" data-tab="commands">Command Log</button>
+                <button class="dash-tab" data-tab="rules">Rules</button>
+            </div>
+
+            <!-- Alerts tab -->
+            <div class="dash-content active" id="tab-alerts">
+                <div class="alerts-list" id="alertsList">
+                    <div class="empty-state" id="alertsEmpty">No alerts yet. Try running a suspicious command.</div>
+                </div>
+            </div>
+
+            <!-- Commands tab -->
+            <div class="dash-content" id="tab-commands">
+                <div class="commands-list" id="commandsList">
+                    <div class="empty-state" id="cmdsEmpty">Waiting for commands...</div>
+                </div>
+            </div>
+
+            <!-- Rules tab -->
+            <div class="dash-content" id="tab-rules">
+                <div class="rules-panel" id="rulesPanel">
+                    <div class="empty-state" id="rulesLoading">Loading rules...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+    <script>
+    (function() {
+        // =====================================================================
+        // Multi-terminal manager
+        // =====================================================================
+        const terminals = {};  // id -> { term, fitAddon, ws, tabEl, containerEl }
+        let termCounter = 0;
+        let activeTermId = null;
+
+        const tabsEl = document.getElementById('terminalTabs');
+        const containersEl = document.getElementById('terminalContainers');
+        const addBtn = document.getElementById('addTermBtn');
+
+        function createTerminal() {
+            const id = ++termCounter;
+
+            // Tab
+            const tab = document.createElement('div');
+            tab.className = 'terminal-tab' + (Object.keys(terminals).length === 0 ? ' active' : '');
+            tab.dataset.id = id;
+            tab.innerHTML = `<span class="tab-label">Terminal ${id}</span><span class="tab-close" title="Close">&times;</span>`;
+            tabsEl.appendChild(tab);
+
+            // Container div for xterm
+            const containerDiv = document.createElement('div');
+            containerDiv.className = 'term-container' + (Object.keys(terminals).length === 0 ? ' active' : '');
+            containerDiv.dataset.id = id;
+            containersEl.appendChild(containerDiv);
+
+            // xterm instance
+            const term = new Terminal({
+                cursorBlink: true,
+                fontSize: 14,
+                fontFamily: "'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace",
+                theme: {
+                    background: '#0d1117',
+                    foreground: '#e6edf3',
+                    cursor: '#58a6ff',
+                    selectionBackground: '#264f78',
+                },
+            });
+            const fitAddon = new FitAddon.FitAddon();
+            term.loadAddon(fitAddon);
+            term.open(containerDiv);
+            fitAddon.fit();
+
+            // Websocket
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${proto}//${location.host}/ws/terminal`);
+            ws.binaryType = 'arraybuffer';
+
+            ws.onopen = () => {
+                const dims = fitAddon.proposeDimensions();
+                if (dims) {
+                    ws.send(JSON.stringify({ type: 'resize', rows: dims.rows, cols: dims.cols }));
+                }
+            };
+
+            ws.onmessage = (evt) => {
+                if (evt.data instanceof ArrayBuffer) {
+                    term.write(new Uint8Array(evt.data));
+                } else {
+                    term.write(evt.data);
+                }
+            };
+
+            ws.onclose = () => {
+                term.write('\r\n\x1b[31m[Session ended]\x1b[0m\r\n');
+                tab.classList.add('disconnected');
+            };
+
+            term.onData((data) => {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(new TextEncoder().encode(data));
+                }
+            });
+
+            term.onResize(({ cols, rows }) => {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'resize', rows, cols }));
+                }
+            });
+
+            const resizeObs = new ResizeObserver(() => {
+                if (containerDiv.classList.contains('active')) fitAddon.fit();
+            });
+            resizeObs.observe(containerDiv);
+
+            terminals[id] = { term, fitAddon, ws, tabEl: tab, containerEl: containerDiv, resizeObs };
+
+            // Tab click -> switch
+            tab.querySelector('.tab-label').addEventListener('click', () => switchTerminal(id));
+
+            // Tab close
+            tab.querySelector('.tab-close').addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeTerminal(id);
+            });
+
+            switchTerminal(id);
+            return id;
+        }
+
+        function switchTerminal(id) {
+            if (activeTermId === id) return;
+            // Deactivate all
+            for (const t of Object.values(terminals)) {
+                t.tabEl.classList.remove('active');
+                t.containerEl.classList.remove('active');
+            }
+            // Activate target
+            const t = terminals[id];
+            if (!t) return;
+            t.tabEl.classList.add('active');
+            t.containerEl.classList.add('active');
+            activeTermId = id;
+            // Refit after becoming visible
+            setTimeout(() => t.fitAddon.fit(), 10);
+            t.term.focus();
+        }
+
+        function closeTerminal(id) {
+            const t = terminals[id];
+            if (!t) return;
+            t.ws.close();
+            t.resizeObs.disconnect();
+            t.term.dispose();
+            t.tabEl.remove();
+            t.containerEl.remove();
+            delete terminals[id];
+
+            // Switch to another tab if we closed the active one
+            if (activeTermId === id) {
+                const remaining = Object.keys(terminals);
+                if (remaining.length > 0) {
+                    switchTerminal(Number(remaining[remaining.length - 1]));
+                } else {
+                    activeTermId = null;
+                }
+            }
+        }
+
+        addBtn.addEventListener('click', createTerminal);
+        window.addEventListener('resize', () => {
+            if (activeTermId && terminals[activeTermId]) {
+                terminals[activeTermId].fitAddon.fit();
+            }
+        });
+
+        // Create first terminal
+        createTerminal();
+
+        // =====================================================================
+        // Dashboard tab switcher
+        // =====================================================================
+        const dashTabs = document.querySelectorAll('.dash-tab');
+        const dashContents = document.querySelectorAll('.dash-content');
+
+        dashTabs.forEach(btn => {
+            btn.addEventListener('click', () => {
+                dashTabs.forEach(b => b.classList.remove('active'));
+                dashContents.forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+            });
+        });
+
+        // =====================================================================
+        // Events WebSocket
+        // =====================================================================
+        const evtStatus = document.getElementById('evtStatus');
+        const alertsList = document.getElementById('alertsList');
+        const alertsEmpty = document.getElementById('alertsEmpty');
+        const commandsList = document.getElementById('commandsList');
+        const cmdsEmpty = document.getElementById('cmdsEmpty');
+        const cmdCountEl = document.getElementById('cmdCount');
+        const alertTotalEl = document.getElementById('alertTotal');
+        const alertBadge = document.getElementById('alertBadge');
+
+        let cmdCount = 0;
+        let alertCount = 0;
+
+        function formatTime(ts) {
+            try {
+                return new Date(ts).toLocaleTimeString('en-US', { hour12: false });
+            } catch { return ts; }
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function addAlert(data) {
+            alertsEmpty.style.display = 'none';
+            alertCount++;
+            alertTotalEl.textContent = `${alertCount} alert${alertCount !== 1 ? 's' : ''}`;
+            alertBadge.textContent = alertCount;
+            alertBadge.classList.add('visible');
+
+            const severity = (data.severity || 'medium').toLowerCase();
+            const card = document.createElement('div');
+            card.className = `alert-card ${severity}`;
+
+            const tagsHtml = (data.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+
+            card.innerHTML = `
+                <div class="alert-header">
+                    <span class="alert-severity ${severity}">${escapeHtml(severity)}</span>
+                    <span class="alert-time">${formatTime(data.ts)}</span>
+                </div>
+                <div class="alert-rule">${escapeHtml(data.description || data.rule_id || 'Unknown rule')}</div>
+                <div class="alert-cmd">$ ${escapeHtml(data.command || '')}</div>
+                ${tagsHtml ? `<div class="alert-tags">${tagsHtml}</div>` : ''}
+            `;
+            alertsList.prepend(card);
+            while (alertsList.children.length > 201) alertsList.removeChild(alertsList.lastChild);
+        }
+
+        function addCommand(data) {
+            cmdsEmpty.style.display = 'none';
+            cmdCount++;
+            cmdCountEl.textContent = `${cmdCount} command${cmdCount !== 1 ? 's' : ''}`;
+
+            const entry = document.createElement('div');
+            entry.className = 'cmd-entry';
+            entry.innerHTML = `
+                <span class="cmd-time">${formatTime(data.ts)}</span>
+                <span class="cmd-session">[${escapeHtml(String(data.session_id || '?').slice(-6))}]</span>
+                <span class="cmd-text">${escapeHtml(data.cmd || '')}</span>
+            `;
+            commandsList.prepend(entry);
+            while (commandsList.children.length > 501) commandsList.removeChild(commandsList.lastChild);
+        }
+
+        function connectEvents() {
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const evtWs = new WebSocket(`${proto}//${location.host}/ws/events`);
+
+            evtWs.onopen = () => evtStatus.classList.remove('disconnected');
+            evtWs.onmessage = (evt) => {
+                try {
+                    const msg = JSON.parse(evt.data);
+                    if (msg.type === 'alert') addAlert(msg.data);
+                    else if (msg.type === 'command') addCommand(msg.data);
+                } catch (e) { console.error('Event parse error:', e); }
+            };
+            evtWs.onclose = () => { evtStatus.classList.add('disconnected'); setTimeout(connectEvents, 2000); };
+            evtWs.onerror = () => evtStatus.classList.add('disconnected');
+        }
+        connectEvents();
+
+        // =====================================================================
+        // Rules tab
+        // =====================================================================
+        const rulesPanel = document.getElementById('rulesPanel');
+        const rulesLoading = document.getElementById('rulesLoading');
+
+        const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+        const severityColors = { critical: 'var(--severity-critical)', high: 'var(--severity-high)', medium: 'var(--severity-medium)', low: 'var(--severity-low)' };
+
+        async function loadRules() {
+            try {
+                const resp = await fetch('/api/rules');
+                const data = await resp.json();
+                if (data.error) { rulesLoading.textContent = 'Failed to load rules.'; return; }
+                renderRules(data.rules);
+            } catch (e) {
+                rulesLoading.textContent = 'Failed to load rules.';
+            }
+        }
+
+        function renderRules(rules) {
+            rulesPanel.innerHTML = '';
+
+            // Group by first tag (category)
+            const groups = {};
+            for (const rule of rules) {
+                const category = (rule.tags && rule.tags[0]) || 'other';
+                if (!groups[category]) groups[category] = [];
+                groups[category].push(rule);
+            }
+
+            // Sort groups, sort rules within by severity
+            const sortedCategories = Object.keys(groups).sort();
+            for (const cat of sortedCategories) {
+                groups[cat].sort((a, b) => (severityOrder[a.severity] || 3) - (severityOrder[b.severity] || 3));
+
+                const section = document.createElement('div');
+                section.className = 'rules-category';
+
+                const header = document.createElement('div');
+                header.className = 'rules-category-header';
+                header.innerHTML = `<span class="rules-category-name">${escapeHtml(cat)}</span><span class="rules-category-count">${groups[cat].length} rule${groups[cat].length !== 1 ? 's' : ''}</span>`;
+                section.appendChild(header);
+
+                for (const rule of groups[cat]) {
+                    const sev = (rule.severity || 'medium').toLowerCase();
+                    const ruleType = rule.type === 'sequence' ? 'sequence' : 'pattern';
+
+                    const card = document.createElement('div');
+                    card.className = `rule-card ${sev}`;
+
+                    let patternHtml;
+                    if (rule.type === 'sequence') {
+                        const steps = (rule.sequence_patterns || []).map((p, i) =>
+                            `<span class="rule-step"><span class="rule-step-num">${i + 1}.</span> <code>${escapeHtml(p)}</code></span>`
+                        ).join('');
+                        patternHtml = `<div class="rule-sequence">${steps}<span class="rule-window">window: last ${rule.window || 10} cmds</span></div>`;
+                    } else {
+                        patternHtml = `<div class="rule-pattern"><code>${escapeHtml(rule.pattern || '')}</code></div>`;
+                    }
+
+                    const tagsHtml = (rule.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+
+                    card.innerHTML = `
+                        <div class="rule-header">
+                            <div class="rule-title">
+                                <span class="rule-type-badge ${ruleType}">${ruleType}</span>
+                                <span class="rule-id">${escapeHtml(rule.id || '')}</span>
+                            </div>
+                            <span class="alert-severity ${sev}">${escapeHtml(sev)}</span>
+                        </div>
+                        <div class="rule-desc">${escapeHtml(rule.description || '')}</div>
+                        ${patternHtml}
+                        <div class="rule-tags">${tagsHtml}</div>
+                    `;
+                    section.appendChild(card);
+                }
+
+                rulesPanel.appendChild(section);
+            }
+        }
+
+        loadRules();
+    })();
+    </script>
+</body>
+</html>

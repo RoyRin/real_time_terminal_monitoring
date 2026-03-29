@@ -1,0 +1,7 @@
+services:
+  rtt-sandbox:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    container_name: rtt-sandbox
+    stdin_open: true
