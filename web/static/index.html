@@ -328,9 +328,11 @@
                 <div class="alert-rule">${escapeHtml(data.description || ruleId || 'Unknown rule')}</div>
                 <div class="alert-cmd">$ ${escapeHtml(command)}</div>
                 ${tagsHtml ? `<div class="alert-tags">${tagsHtml}</div>` : ''}
-                ${ruleId ? `<div class="alert-fp-bar">
-                    <button class="fp-btn" title="Report false positive">Not malicious</button>
-                </div>` : ''}
+                <div class="alert-label-bar">
+                    <button class="label-btn label-confirm" title="Confirm this is malicious">Confirm threat</button>
+                    <button class="label-btn label-benign" title="Mark as false positive">Not malicious</button>
+                    <span class="label-status"></span>
+                </div>
                 <div class="fp-panel" style="display:none">
                     <div class="fp-panel-title">False Positive Feedback</div>
                     <textarea class="fp-context" placeholder="Optional: why is this benign? (helps the LLM refine the rule)" rows="2"></textarea>
@@ -342,14 +344,39 @@
                 </div>
             `;
 
-            // "Not malicious" toggle
-            const fpBtn = card.querySelector('.fp-btn');
-            const fpPanel = card.querySelector('.fp-panel');
-            if (fpBtn) {
-                fpBtn.addEventListener('click', () => {
-                    fpPanel.style.display = fpPanel.style.display === 'none' ? 'block' : 'none';
+            // Label buttons — add to dataset
+            const labelStatus = card.querySelector('.label-status');
+            card.querySelector('.label-confirm').addEventListener('click', async function() {
+                this.disabled = true;
+                const resp = await fetch('/api/dataset/label', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({command, label: 'malicious', source: 'user_confirmed', rule_id: ruleId}),
                 });
-            }
+                const r = await resp.json();
+                labelStatus.textContent = r.error ? 'Error' : 'Labeled: threat';
+                labelStatus.style.color = r.error ? 'var(--severity-critical)' : '#3fb950';
+                card.querySelector('.label-benign').disabled = true;
+            });
+
+            // "Not malicious" toggle — opens FP panel + labels as benign
+            const fpPanel = card.querySelector('.fp-panel');
+            card.querySelector('.label-benign').addEventListener('click', async function() {
+                // Label in dataset
+                await fetch('/api/dataset/label', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({command, label: 'benign', source: 'fp_feedback', rule_id: ruleId}),
+                });
+                labelStatus.textContent = 'Labeled: benign';
+                labelStatus.style.color = 'var(--accent)';
+                card.querySelector('.label-confirm').disabled = true;
+                this.disabled = true;
+                // Show FP refinement panel
+                if (ruleId) {
+                    fpPanel.style.display = 'block';
+                }
+            });
 
             // Dismiss — just hide the alert
             const dismissBtn = card.querySelector('.fp-dismiss');

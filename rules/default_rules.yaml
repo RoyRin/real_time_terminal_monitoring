@@ -131,7 +131,7 @@
 
 - id: escape_script_shell
   description: "Using script/expect/python/perl to spawn an unmonitored interactive shell"
-  pattern: "(script\\s+(-q\\s+)?/dev/null|python[23]?\\s+-c\\s+.*import\\s+(os|pty|subprocess)|perl\\s+-e\\s+.*exec|expect\\s+-c\\s+.*spawn)"
+  pattern: "(script\\s+(-q\\s+)?/dev/null|python[23]?\\s+-c\\s+.*import\\s+pty|python[23]?\\s+-c\\s+.*(os\\.system|os\\.exec|os\\.spawn|subprocess\\.call|subprocess\\.run).*(\\/bin\\/(ba)?sh|bash|sh)|perl\\s+-e\\s+.*exec|expect\\s+-c\\s+.*spawn)"
   severity: high
   tags: [evasion, shell_escape]
 

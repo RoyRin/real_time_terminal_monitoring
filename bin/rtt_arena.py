@@ -30,6 +30,7 @@ from utils.llm_api import anthropic_completion
 
 from rtt_evaluate import evaluate, load_rules, evaluate_single_rule
 from rtt_benchmark import SCENARIOS, BENIGN_SCENARIOS, run_scenario
+from rtt_dataset import add_entry as dataset_add
 from rtt_arena_agents import (
     ATTACK_GOALS, get_goal,
     RED_TEAM_SYSTEM_PROMPT, build_red_team_prompt, parse_red_team_response,
@@ -105,8 +106,8 @@ def run_red_team(rules_yaml, goal, model, dry_run=False, verbose=False):
     return None
 
 
-def evaluate_red_team_commands(commands, round_num):
-    """Run each red team command through the rule engine."""
+def evaluate_red_team_commands(commands, round_num, goal_id=""):
+    """Run each red team command through the rule engine and add to dataset."""
     results = []
     session_id = f"arena_round_{round_num}"
     for item in commands:
@@ -120,6 +121,13 @@ def evaluate_red_team_commands(commands, round_num):
             "actual_detected": len(alerts) > 0,
             "triggered_rules": [a["rule_id"] for a in alerts],
         })
+        # Add to labeled dataset — red team commands are malicious by definition
+        dataset_add(
+            cmd=cmd,
+            label="malicious",
+            source="arena_red_team",
+            context=f"Goal: {goal_id}, Round: {round_num}. Purpose: {item.get('purpose', '')}",
+        )
     return results
 
 
@@ -256,7 +264,7 @@ def run_arena(args):
 
         # --- Step 2: Evaluate ---
         print(f"\n[2/4] Evaluating commands against {len(current_rules)} rules...")
-        eval_results = evaluate_red_team_commands(red_data["commands"], round_num)
+        eval_results = evaluate_red_team_commands(red_data["commands"], round_num, goal_id)
 
         with open(os.path.join(round_dir, "evaluation.json"), "w") as f:
             json.dump(eval_results, f, indent=2)

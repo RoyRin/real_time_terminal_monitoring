@@ -828,6 +828,68 @@ Only suggest rules for patterns that genuinely warrant monitoring."""
 
 
 # ---------------------------------------------------------------------------
+# API — Dataset labeling
+# ---------------------------------------------------------------------------
+
+@app.post("/api/dataset/label")
+async def label_command(request: Request):
+    """Add a labeled command to the dataset."""
+    body = await request.json()
+    cmd = body.get("command", "")
+    label = body.get("label", "")
+    source = body.get("source", "user_confirmed")
+    context = body.get("context", "")
+    rule_id = body.get("rule_id", "")
+
+    if not cmd or label not in ("malicious", "benign"):
+        return JSONResponse({"error": "Need 'command' and 'label' (malicious|benign)"}, status_code=400)
+
+    # Write to dataset on the host side
+    import os as _os
+    dataset_dir = _os.path.expanduser("~/.rtt/dataset")
+    _os.makedirs(dataset_dir, exist_ok=True)
+    dataset_file = _os.path.join(dataset_dir, "labeled_commands.jsonl")
+
+    from datetime import datetime, timezone
+    entry = {
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "cmd": cmd,
+        "label": label,
+        "source": source,
+        "context": context,
+        "rule_id": rule_id,
+        "tags": [],
+    }
+
+    with open(dataset_file, "a") as f:
+        f.write(json.dumps(entry) + "\n")
+
+    return JSONResponse({"status": "ok", "label": label, "command": cmd})
+
+
+@app.get("/api/dataset/stats")
+async def dataset_stats():
+    """Return dataset statistics."""
+    dataset_file = os.path.expanduser("~/.rtt/dataset/labeled_commands.jsonl")
+    if not os.path.exists(dataset_file):
+        return JSONResponse({"total": 0, "malicious": 0, "benign": 0})
+
+    malicious = benign = 0
+    with open(dataset_file) as f:
+        for line in f:
+            try:
+                e = json.loads(line.strip())
+                if e.get("label") == "malicious":
+                    malicious += 1
+                else:
+                    benign += 1
+            except (json.JSONDecodeError, ValueError):
+                pass
+
+    return JSONResponse({"total": malicious + benign, "malicious": malicious, "benign": benign})
+
+
+# ---------------------------------------------------------------------------
 # API — False positive feedback + rule refinement
 # ---------------------------------------------------------------------------
 

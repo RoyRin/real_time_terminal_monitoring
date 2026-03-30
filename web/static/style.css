@@ -399,10 +399,38 @@ body {
     border: 1px solid var(--border);
 }
 
-/* False positive feedback */
-.alert-fp-bar {
+/* Alert labeling */
+.alert-label-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
     margin-top: 6px;
 }
+
+.label-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.label-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
+.label-btn:disabled { opacity: 0.5; cursor: default; }
+
+.label-confirm:hover { color: var(--severity-critical); border-color: var(--severity-critical); }
+.label-benign:hover { color: var(--accent); border-color: var(--accent); }
+
+.label-status {
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* False positive feedback */
 
 .fp-btn {
     background: none;

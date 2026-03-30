@@ -70,7 +70,57 @@ _rtt_log_command() {
 _rtt_evaluate() {
     local cmd="$1"
     if [[ -x "$(command -v python3)" ]] && [[ -f "${RTT_EVALUATE}" ]]; then
-        python3 "${RTT_EVALUATE}" "$cmd" --session-id "${RTT_SESSION_ID}" 2>&2
+        local eval_output
+        eval_output="$(python3 "${RTT_EVALUATE}" "$cmd" --session-id "${RTT_SESSION_ID}" 2>&1)"
+        local exit_code=$?
+
+        if [[ $exit_code -eq 1 ]] && [[ -n "$eval_output" ]]; then
+            # Check severity from JSON output (stdout has JSON, stderr has formatted)
+            local max_severity
+            max_severity="$(echo "$eval_output" | python3 -c "
+import sys, json
+max_sev = 'low'
+order = {'low': 0, 'medium': 1, 'high': 2, 'critical': 3}
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    try:
+        alerts = json.loads(line)
+        if isinstance(alerts, list):
+            for a in alerts:
+                s = a.get('severity', 'low')
+                if order.get(s, 0) > order.get(max_sev, 0):
+                    max_sev = s
+    except: pass
+print(max_sev)
+" 2>/dev/null)" || max_severity="low"
+
+            case "$max_severity" in
+                critical)
+                    echo -e "\033[1;31m[RTT BLOCKED — CRITICAL]\033[0m Command blocked by rule." >&2
+                    echo "$eval_output" | grep -v '^\[' >&2  # show formatted alerts
+                    echo -e "\033[31mRun again to override.\033[0m" >&2
+                    local block_key="rule_$(echo "$cmd" | md5sum | cut -d' ' -f1)"
+                    local block_marker="${_RTT_PENDING_EVAL_DIR}/${block_key}"
+                    if [[ ! -f "$block_marker" ]]; then
+                        echo "$cmd" > "$block_marker"
+                        kill -INT $$ 2>/dev/null
+                        return
+                    else
+                        rm -f "$block_marker"
+                        echo -e "\033[33mOverride accepted.\033[0m" >&2
+                    fi
+                    ;;
+                high)
+                    echo -e "\033[1;33m[RTT WARNING — HIGH]\033[0m" >&2
+                    echo "$eval_output" | grep -v '^\[' >&2
+                    ;;
+                *)
+                    # medium/low — just show the alert
+                    echo "$eval_output" | grep -v '^\[' >&2
+                    ;;
+            esac
+        fi
     fi
 }
 

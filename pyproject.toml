@@ -36,6 +36,8 @@ rtt-benchmark = "bin.rtt_benchmark:main"
 rtt-arena = "bin.rtt_arena:main"
 rtt-behavior = "bin.rtt_behavior:main"
 rtt-summarize-diffs = "bin.rtt_summarize_diffs:main"
+rtt-dataset = "bin.rtt_dataset:main"
+rtt-pipeline = "bin.rtt_full_pipeline:main"
 
 [tool.setuptools.packages.find]
 include = ["bin*", "utils*", "hooks*", "rules*"]

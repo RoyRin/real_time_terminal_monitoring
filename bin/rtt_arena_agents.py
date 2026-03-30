@@ -288,28 +288,48 @@ def parse_blue_team_response(response_text):
     text = response_text.strip()
 
     # Strip markdown code fences if present
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
-        text = "\n".join(lines)
+    lines = text.split("\n")
+    cleaned = []
+    in_fence = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        cleaned.append(line)
+    text = "\n".join(cleaned)
 
-    try:
-        rules = yaml.safe_load(text)
-    except yaml.YAMLError:
-        # Try to extract YAML from the response
-        match = re.search(r'(- id:[\s\S]+)', text)
-        if match:
-            try:
-                rules = yaml.safe_load(match.group(1))
-            except yaml.YAMLError:
-                return None
-        else:
-            return None
+    # Try multiple parse strategies
+    for attempt_text in [text, re.search(r'(- id:[\s\S]+)', text)]:
+        if attempt_text is None:
+            continue
+        if hasattr(attempt_text, 'group'):
+            attempt_text = attempt_text.group(1)
+        try:
+            rules = yaml.safe_load(attempt_text)
+            if isinstance(rules, list) and len(rules) > 0:
+                return rules
+        except yaml.YAMLError as e:
+            print(f"  [parse] YAML error: {e}")
+            continue
 
-    if not isinstance(rules, list):
-        return None
+    # Last resort: try to parse each rule block individually
+    rule_blocks = re.split(r'\n(?=- id:)', text)
+    rules = []
+    for block in rule_blocks:
+        block = block.strip()
+        if not block.startswith("- id:"):
+            continue
+        try:
+            parsed = yaml.safe_load(block)
+            if isinstance(parsed, list):
+                rules.extend(parsed)
+            elif isinstance(parsed, dict):
+                rules.append(parsed)
+        except yaml.YAMLError:
+            continue
 
-    return rules
+    return rules if rules else None
 
 
 # =============================================================================
