@@ -317,17 +317,125 @@
 
             const tagsHtml = (data.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
 
+            const ruleId = data.rule_id || '';
+            const command = data.command || '';
+
             card.innerHTML = `
                 <div class="alert-header">
                     <span class="alert-severity ${severity}">${escapeHtml(severity)}</span>
                     <span class="alert-time">${formatTime(data.ts)}</span>
                 </div>
-                <div class="alert-rule">${escapeHtml(data.description || data.rule_id || 'Unknown rule')}</div>
-                <div class="alert-cmd">$ ${escapeHtml(data.command || '')}</div>
+                <div class="alert-rule">${escapeHtml(data.description || ruleId || 'Unknown rule')}</div>
+                <div class="alert-cmd">$ ${escapeHtml(command)}</div>
                 ${tagsHtml ? `<div class="alert-tags">${tagsHtml}</div>` : ''}
+                ${ruleId ? `<div class="alert-fp-bar">
+                    <button class="fp-btn" title="Report false positive">Not malicious</button>
+                </div>` : ''}
+                <div class="fp-panel" style="display:none">
+                    <div class="fp-panel-title">False Positive Feedback</div>
+                    <textarea class="fp-context" placeholder="Optional: why is this benign? (helps the LLM refine the rule)" rows="2"></textarea>
+                    <div class="fp-actions">
+                        <button class="fp-action-btn fp-ask-llm">Ask LLM to refine</button>
+                        <button class="fp-action-btn fp-dismiss">Dismiss alert</button>
+                    </div>
+                    <div class="fp-result" style="display:none"></div>
+                </div>
             `;
+
+            // "Not malicious" toggle
+            const fpBtn = card.querySelector('.fp-btn');
+            const fpPanel = card.querySelector('.fp-panel');
+            if (fpBtn) {
+                fpBtn.addEventListener('click', () => {
+                    fpPanel.style.display = fpPanel.style.display === 'none' ? 'block' : 'none';
+                });
+            }
+
+            // Dismiss — just hide the alert
+            const dismissBtn = card.querySelector('.fp-dismiss');
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', () => {
+                    card.style.animation = 'fadeOut 0.2s ease-out';
+                    setTimeout(() => card.remove(), 200);
+                });
+            }
+
+            // Ask LLM to refine
+            const askLlmBtn = card.querySelector('.fp-ask-llm');
+            if (askLlmBtn) {
+                askLlmBtn.addEventListener('click', async () => {
+                    const context = card.querySelector('.fp-context').value;
+                    const resultDiv = card.querySelector('.fp-result');
+                    askLlmBtn.disabled = true;
+                    askLlmBtn.textContent = 'Analyzing...';
+                    resultDiv.style.display = 'block';
+                    resultDiv.innerHTML = '<span class="fp-loading">LLM is refining the rule...</span>';
+
+                    try {
+                        const resp = await fetch('/api/rules/refine', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({rule_id: ruleId, command, context}),
+                        });
+                        const result = await resp.json();
+                        if (result.error) {
+                            resultDiv.innerHTML = `<span class="fp-error">Error: ${escapeHtml(result.error)}</span>`;
+                        } else {
+                            renderFpResult(resultDiv, result, ruleId, command);
+                        }
+                    } catch (e) {
+                        resultDiv.innerHTML = '<span class="fp-error">Failed to reach server</span>';
+                    }
+                    askLlmBtn.disabled = false;
+                    askLlmBtn.textContent = 'Ask LLM to refine';
+                });
+            }
+
             alertsList.prepend(card);
             while (alertsList.children.length > 201) alertsList.removeChild(alertsList.lastChild);
+        }
+
+        function renderFpResult(container, result, ruleId, command) {
+            container.innerHTML = `
+                <div class="fp-option">
+                    <div class="fp-option-title">Option 1: Add Exclusion</div>
+                    <div class="fp-option-desc">${escapeHtml(result.exclude_explanation || '')}</div>
+                    <code class="fp-pattern">${escapeHtml(result.exclude_pattern || '')}</code>
+                    <button class="fp-apply-btn" data-action="exclude">Add Exclusion</button>
+                </div>
+                <div class="fp-option">
+                    <div class="fp-option-title">Option 2: Replace Rule</div>
+                    <div class="fp-option-desc">${escapeHtml(result.refined_explanation || '')}</div>
+                    <code class="fp-pattern">${escapeHtml((result.refined_rule || {}).pattern || '')}</code>
+                    <button class="fp-apply-btn" data-action="replace">Replace Rule</button>
+                </div>
+            `;
+
+            // Add exclusion handler
+            container.querySelector('[data-action="exclude"]').addEventListener('click', async function() {
+                this.disabled = true; this.textContent = 'Applying...';
+                const resp = await fetch(`/api/rules/${encodeURIComponent(ruleId)}/exclude`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({exclude_pattern: result.exclude_pattern}),
+                });
+                const data = await resp.json();
+                this.textContent = data.error ? 'Error: ' + data.error : 'Applied!';
+                if (!data.error) { this.style.background = '#3fb950'; loadRules(); }
+            });
+
+            // Replace rule handler
+            container.querySelector('[data-action="replace"]').addEventListener('click', async function() {
+                this.disabled = true; this.textContent = 'Applying...';
+                const resp = await fetch(`/api/rules/${encodeURIComponent(ruleId)}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({rule: result.refined_rule}),
+                });
+                const data = await resp.json();
+                this.textContent = data.error ? 'Error: ' + data.error : 'Replaced!';
+                if (!data.error) { this.style.background = '#3fb950'; loadRules(); }
+            });
         }
 
         function addCommand(data) {
@@ -618,6 +726,30 @@
                 </div>`;
             }).join('');
 
+            // Render suggested rules
+            const suggestedRules = data.suggested_rules || [];
+            let suggestedHtml = '';
+            if (suggestedRules.length > 0) {
+                const ruleCards = suggestedRules.map((rule, i) => {
+                    const sev = (rule.severity || 'medium').toLowerCase();
+                    const ruleYaml = JSON.stringify(rule);
+                    return `<div class="suggested-rule-card ${sev}">
+                        <div class="suggested-rule-header">
+                            <span class="rule-id">${escapeHtml(rule.id || '')}</span>
+                            <span class="alert-severity ${sev}">${escapeHtml(sev)}</span>
+                        </div>
+                        <div class="rule-desc">${escapeHtml(rule.description || '')}</div>
+                        <div class="rule-pattern"><code>${escapeHtml(rule.pattern || '')}</code></div>
+                        <button class="suggested-rule-add-btn" data-rule-index="${i}">Add Rule</button>
+                    </div>`;
+                }).join('');
+                suggestedHtml = `
+                <div class="behavior-suggested-section">
+                    <div class="behavior-section-title">Suggested New Rules</div>
+                    ${ruleCards}
+                </div>`;
+            }
+
             behaviorResults.innerHTML = `
                 <div class="behavior-score-section">
                     <div class="score-gauge ${scoreClass}">
@@ -636,12 +768,43 @@
                     <div class="behavior-section-title">Connections to Investigate</div>
                     ${connections}
                 </div>` : ''}
+                ${suggestedHtml}
                 <div class="behavior-meta">
                     Commands: ${meta.commands_analyzed || 0} |
                     File changes: ${meta.diffs_analyzed || 0} |
                     Alerts: ${meta.alerts_analyzed || 0}
                 </div>
             `;
+
+            // Attach "Add Rule" handlers
+            behaviorResults.querySelectorAll('.suggested-rule-add-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const idx = parseInt(btn.dataset.ruleIndex);
+                    const rule = suggestedRules[idx];
+                    if (!rule) return;
+                    btn.disabled = true;
+                    btn.textContent = 'Adding...';
+                    try {
+                        const resp = await fetch('/api/rules/add', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({rule}),
+                        });
+                        const result = await resp.json();
+                        if (result.error) {
+                            btn.textContent = 'Error: ' + result.error;
+                            btn.style.background = 'var(--severity-critical)';
+                        } else {
+                            btn.textContent = 'Added!';
+                            btn.style.background = '#3fb950';
+                            loadRules();
+                        }
+                    } catch (e) {
+                        btn.textContent = 'Error';
+                        btn.style.background = 'var(--severity-critical)';
+                    }
+                });
+            });
         }
 
         // =====================================================================

@@ -71,7 +71,16 @@ def evaluate_single_rule(rule, command):
     if not pattern:
         return False
     try:
-        return bool(re.search(pattern, command))
+        if not re.search(pattern, command):
+            return False
+        # Check exclude_patterns — if any match, it's a false positive override
+        for exclude in rule.get("exclude_patterns", []):
+            try:
+                if re.search(exclude, command):
+                    return False
+            except re.error:
+                pass
+        return True
     except re.error:
         return False
 

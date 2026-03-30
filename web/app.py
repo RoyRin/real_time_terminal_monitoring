@@ -784,6 +784,15 @@ async def behavior_analysis(request: Request):
 
 Produce the behavioral analysis as JSON."""
 
+    # Include current rules so the LLM knows what's already covered
+    current_rules = _load_all_container_rules()
+    rules_context = ""
+    if current_rules:
+        rules_yaml = yaml.dump(current_rules, default_flow_style=False)
+        rules_context = f"\n\n## Current Detection Rules\n\n```yaml\n{rules_yaml[:3000]}\n```"
+
+    prompt += rules_context
+
     behavior_system = """\
 You are a security analyst producing a behavioral profile of a terminal user \
 session for a DEFENSIVE monitoring system. Respond with JSON containing:
@@ -791,7 +800,9 @@ session for a DEFENSIVE monitoring system. Respond with JSON containing:
 - "suspiciousness_score": integer 0-100 (0-20=normal, 21-40=unusual, 41-60=concerning, 61-80=suspicious, 81-100=malicious)
 - "score_reasoning": one sentence explaining the score
 - "connections": list of 0-5 objects with "description" and "relevance" (low/medium/high)
-Be calibrated: normal git/docker/python workflows score 0-10."""
+- "suggested_rules": list of 0-3 new YAML detection rules that would help catch suspicious patterns you observed that are NOT already covered by existing rules. Each rule must have: id, description, pattern (Python regex), severity, tags. Return an empty list if no new rules are needed.
+Be calibrated: normal git/docker/python workflows score 0-10. \
+Only suggest rules for patterns that genuinely warrant monitoring."""
 
     try:
         from utils.llm_api import anthropic_completion
@@ -809,6 +820,151 @@ Be calibrated: normal git/docker/python workflows score 0-10."""
             "diffs_analyzed": len(diffs),
             "alerts_analyzed": len(alerts),
         }
+        return JSONResponse(result)
+    except json.JSONDecodeError:
+        return JSONResponse({"error": "Failed to parse LLM response"}, status_code=500)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+
+# ---------------------------------------------------------------------------
+# API — False positive feedback + rule refinement
+# ---------------------------------------------------------------------------
+
+@app.post("/api/rules/{rule_id}/exclude")
+async def add_exclusion(rule_id: str, request: Request):
+    """Add an exclude_pattern to a rule to prevent a false positive."""
+    body = await request.json()
+    exclude_pattern = body.get("exclude_pattern", "")
+    if not exclude_pattern:
+        return JSONResponse({"error": "Missing exclude_pattern"}, status_code=400)
+
+    import re as re_mod
+    try:
+        re_mod.compile(exclude_pattern)
+    except re_mod.error as e:
+        return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
+
+    # Find the rule and add the exclusion
+    result = subprocess.run(
+        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+         "find /root/.rtt/rules -name '*.yaml' -type f"],
+        capture_output=True, text=True,
+    )
+    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    found = False
+
+    for filepath in files:
+        read_result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
+            capture_output=True, text=True,
+        )
+        if read_result.returncode != 0:
+            continue
+        try:
+            rules = yaml.safe_load(read_result.stdout)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(rules, list):
+            continue
+
+        for r in rules:
+            if isinstance(r, dict) and r.get("id") == rule_id:
+                if "exclude_patterns" not in r:
+                    r["exclude_patterns"] = []
+                r["exclude_patterns"].append(exclude_pattern)
+                found = True
+                break
+
+        if found:
+            new_yaml = yaml.dump(rules, default_flow_style=False)
+            subprocess.run(
+                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+                 f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
+                capture_output=True, text=True,
+            )
+            break
+
+    if not found:
+        return JSONResponse({"error": f"Rule '{rule_id}' not found"}, status_code=404)
+    return JSONResponse({"status": "ok", "rule_id": rule_id, "exclude_pattern": exclude_pattern})
+
+
+@app.post("/api/rules/refine")
+async def refine_rule(request: Request):
+    """LLM-assisted rule refinement given a false positive example."""
+    body = await request.json()
+    rule_id = body.get("rule_id", "")
+    false_positive_cmd = body.get("command", "")
+    context = body.get("context", "")
+
+    if not rule_id or not false_positive_cmd:
+        return JSONResponse({"error": "Missing rule_id or command"}, status_code=400)
+
+    # Load the current rule
+    current_rules = _load_all_container_rules() or []
+    target_rule = None
+    for r in current_rules:
+        if isinstance(r, dict) and r.get("id") == rule_id:
+            target_rule = r
+            break
+
+    if not target_rule:
+        return JSONResponse({"error": f"Rule '{rule_id}' not found"}, status_code=404)
+
+    prompt = f"""## False Positive Report
+
+A detection rule triggered incorrectly on a benign command. Help refine the rule to exclude this case without weakening detection of real threats.
+
+### Current Rule
+```yaml
+{yaml.dump([target_rule], default_flow_style=False)}
+```
+
+### False Positive Command
+```
+{false_positive_cmd}
+```
+
+### User Context
+{context or 'No additional context provided.'}
+
+### Instructions
+
+Provide two options:
+
+1. **Exclusion pattern**: A Python regex that matches this specific false positive case (to add to `exclude_patterns` list). Should be narrow enough to only exclude this type of benign command.
+
+2. **Refined rule**: An updated version of the full rule with a more precise `pattern` regex that still catches real threats but avoids this false positive.
+
+Respond with JSON:
+{{
+    "exclude_pattern": "regex that matches the false positive",
+    "exclude_explanation": "why this exclusion is safe",
+    "refined_rule": {{full updated rule as object}},
+    "refined_explanation": "what changed in the pattern and why"
+}}"""
+
+    try:
+        from utils.llm_api import anthropic_completion
+
+        system = (
+            "You are a detection rule engineer for a DEFENSIVE terminal monitoring system. "
+            "Help refine rules to reduce false positives without weakening real threat detection. "
+            "Respond with ONLY valid JSON."
+        )
+
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(None, lambda: anthropic_completion(
+            prompt=prompt,
+            model="claude-sonnet-4-5-20250929",
+            max_tokens=1024,
+            temperature=0.2,
+            system=system,
+            prefill="{",
+        ))
+
+        result = json.loads(response)
         return JSONResponse(result)
     except json.JSONDecodeError:
         return JSONResponse({"error": "Failed to parse LLM response"}, status_code=500)
