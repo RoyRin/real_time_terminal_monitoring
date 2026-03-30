@@ -31,6 +31,118 @@ app = FastAPI(title="RTT Web Dashboard")
 
 CONTAINER_NAME = "rtt-sandbox"
 STATIC_DIR = Path(__file__).parent / "static"
+LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
+RTT_DIR = os.path.expanduser("~/.rtt")
+
+
+def _run_cmd(cmd_parts, **kwargs):
+    """Run a command locally or in the container depending on mode."""
+    if LOCAL_MODE:
+        # cmd_parts starts with ["docker", "exec", CONTAINER_NAME, ...]
+        # strip the docker prefix and run locally
+        if cmd_parts[:3] == ["docker", "exec", CONTAINER_NAME]:
+            local_cmd = cmd_parts[3:]
+        elif len(cmd_parts) >= 4 and cmd_parts[0] == "docker" and cmd_parts[1] == "exec":
+            local_cmd = cmd_parts[3:]
+        else:
+            local_cmd = cmd_parts
+        return subprocess.run(local_cmd, **kwargs)
+    else:
+        return subprocess.run(cmd_parts, **kwargs)
+
+
+def _tail_cmd(filepath):
+    """Return the command to tail a file (local or in container)."""
+    if LOCAL_MODE:
+        return ["tail", "-n", "50", "-f", filepath]
+    else:
+        return ["docker", "exec", CONTAINER_NAME, "tail", "-n", "50", "-f", filepath]
+
+
+def _rtt_log_path(filename):
+    """Return the log path (local or container path)."""
+    if LOCAL_MODE:
+        return os.path.join(RTT_DIR, "logs", filename)
+    else:
+        return f"/root/.rtt/logs/{filename}"
+
+
+def _read_container_file(container_path):
+    """Read a file from the container or locally."""
+    if LOCAL_MODE:
+        # Map container paths to local paths
+        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        try:
+            with open(local_path) as f:
+                return f.read()
+        except (FileNotFoundError, IOError):
+            return ""
+    else:
+        result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "cat", container_path],
+            capture_output=True, text=True,
+        )
+        return result.stdout if result.returncode == 0 else ""
+
+
+def _write_container_file(container_path, content):
+    """Write content to a file in the container or locally."""
+    if LOCAL_MODE:
+        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
+        with open(local_path, "w") as f:
+            f.write(content)
+    else:
+        subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+             f"cat > {container_path} << 'RULEEOF'\n{content}RULEEOF"],
+            capture_output=True, text=True,
+        )
+
+
+def _append_container_file(container_path, content):
+    """Append content to a file in the container or locally."""
+    if LOCAL_MODE:
+        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
+        with open(local_path, "a") as f:
+            f.write(content)
+    else:
+        subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+             f"cat >> {container_path} << 'RULEEOF'\n{content}RULEEOF"],
+            capture_output=True, text=True,
+        )
+
+
+def _list_container_files(container_dir, pattern="*.yaml"):
+    """List files in the container or locally."""
+    if LOCAL_MODE:
+        import glob
+        local_dir = container_dir.replace("/root/.rtt", RTT_DIR)
+        return glob.glob(os.path.join(local_dir, "**", pattern), recursive=True)
+    else:
+        result = subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "bash", "-c",
+             f"find {container_dir} -name '{pattern}' -type f"],
+            capture_output=True, text=True,
+        )
+        return [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+
+
+def _rm_container_file(container_path):
+    """Remove a file in the container or locally."""
+    if LOCAL_MODE:
+        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        try:
+            os.remove(local_path)
+        except FileNotFoundError:
+            pass
+    else:
+        subprocess.run(
+            ["docker", "exec", CONTAINER_NAME, "rm", container_path],
+            capture_output=True, text=True,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -52,15 +164,15 @@ class EventBroadcaster:
             t.cancel()
 
     async def _tail(self, file_type: str):
-        path = f"/root/.rtt/logs/{file_type}.jsonl"
+        path = _rtt_log_path(f"{file_type}.jsonl")
         type_map = {"alerts": "alert", "commands": "command", "diffs": "diff"}
         event_type = type_map.get(file_type, file_type)
 
         while True:
             try:
+                cmd = _tail_cmd(path)
                 proc = await asyncio.create_subprocess_exec(
-                    "docker", "exec", CONTAINER_NAME,
-                    "tail", "-n", "50", "-f", path,
+                    *cmd,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.DEVNULL,
                 )
@@ -103,14 +215,10 @@ class EventBroadcaster:
                 diff_text = diff_text[:5000] + "\n... [truncated]"
 
             # Load recent commands for context
-            cmd_result = subprocess.run(
-                ["docker", "exec", CONTAINER_NAME, "tail", "-20",
-                 "/root/.rtt/logs/commands.jsonl"],
-                capture_output=True, text=True,
-            )
+            cmd_content = _read_container_file("/root/.rtt/logs/commands.jsonl")
             cmd_context = ""
-            if cmd_result.returncode == 0:
-                for line in cmd_result.stdout.strip().split("\n"):
+            if cmd_content:
+                for line in cmd_content.strip().split("\n")[-20:]:
                     try:
                         c = json.loads(line)
                         cmd_context += f"  [{c.get('ts', '?')}] $ {c.get('cmd', '?')}\n"
@@ -158,14 +266,10 @@ Assess this file change."""
             summary = result.get("summary", "No summary")
             summary_text = f"[{flag}] {summary}"
 
-            # Update diffs.jsonl in the container
-            # Read, update last matching entry, rewrite
-            read_result = subprocess.run(
-                ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
-                capture_output=True, text=True,
-            )
-            if read_result.returncode == 0:
-                lines = read_result.stdout.strip().split("\n")
+            # Update diffs.jsonl
+            diffs_content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
+            if diffs_content:
+                lines = diffs_content.strip().split("\n")
                 updated_lines = []
                 for line in lines:
                     try:
@@ -178,12 +282,8 @@ Assess this file change."""
                     except json.JSONDecodeError:
                         updated_lines.append(line)
 
-                new_content = "\n".join(updated_lines) + "\n"
-                subprocess.run(
-                    ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-                     f"cat > /root/.rtt/logs/diffs.jsonl << 'DEOF'\n{new_content}DEOF"],
-                    capture_output=True, text=True,
-                )
+                _write_container_file("/root/.rtt/logs/diffs.jsonl",
+                                     "\n".join(updated_lines) + "\n")
 
             # Broadcast the summary update to all clients
             update_msg = json.dumps({
@@ -221,15 +321,26 @@ broadcaster = EventBroadcaster()
 
 @app.on_event("startup")
 async def startup():
-    # Ensure container is running
-    result = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER_NAME],
-        capture_output=True, text=True,
-    )
-    if result.stdout.strip() != "true":
-        print(f"[startup] Container '{CONTAINER_NAME}' not running. "
-              f"Run: cd web && docker compose up -d", file=sys.stderr)
-        sys.exit(1)
+    if LOCAL_MODE:
+        # Ensure RTT directories exist
+        os.makedirs(os.path.join(RTT_DIR, "logs"), exist_ok=True)
+        os.makedirs(os.path.join(RTT_DIR, "rules", "arena_generated"), exist_ok=True)
+        os.makedirs(os.path.join(RTT_DIR, "diffs", "staging"), exist_ok=True)
+        for f in ["commands.jsonl", "alerts.jsonl", "diffs.jsonl"]:
+            p = os.path.join(RTT_DIR, "logs", f)
+            if not os.path.exists(p):
+                open(p, "w").close()
+        print(f"[startup] Local mode — monitoring ~/.rtt/", file=sys.stderr)
+    else:
+        # Ensure container is running
+        result = subprocess.run(
+            ["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER_NAME],
+            capture_output=True, text=True,
+        )
+        if result.stdout.strip() != "true":
+            print(f"[startup] Container '{CONTAINER_NAME}' not running. "
+                  f"Run: cd web && docker compose up -d", file=sys.stderr)
+            sys.exit(1)
 
     await broadcaster.start()
     print("[startup] Event broadcaster started", file=sys.stderr)
@@ -270,11 +381,12 @@ def _open_docker_shell(rows=24, cols=80):
     winsize = struct.pack("HHHH", rows, cols, 0, 0)
     fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
 
-    # Use `script` to wrap docker exec — this forces PTY allocation.
-    # macOS: script -q /dev/null <cmd>
-    # Linux: script -qc <cmd> /dev/null
     import platform
-    if platform.system() == "Darwin":
+    if LOCAL_MODE:
+        # Local mode: spawn bash directly with RTT hook sourced
+        hook_path = str(PROJECT_ROOT / "hooks" / "rtt_hook.sh")
+        cmd = ["bash", "--rcfile", hook_path, "-i"]
+    elif platform.system() == "Darwin":
         cmd = ["script", "-q", "/dev/null",
                "docker", "exec", "-it", CONTAINER_NAME, "bash", "-l"]
     else:
@@ -386,19 +498,19 @@ async def events_ws(websocket: WebSocket):
 # ---------------------------------------------------------------------------
 
 def _load_all_container_rules():
-    """Load all YAML rules from the container."""
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         "cat /root/.rtt/rules/*.yaml /root/.rtt/rules/**/*.yaml 2>/dev/null"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0 and not result.stdout.strip():
-        return None
-    try:
-        rules = yaml.safe_load(result.stdout)
-        return rules if isinstance(rules, list) else []
-    except Exception:
-        return []
+    """Load all YAML rules from the container or locally."""
+    files = _list_container_files("/root/.rtt/rules", "*.yaml")
+    all_rules = []
+    for f in files:
+        content = _read_container_file(f)
+        if content:
+            try:
+                rules = yaml.safe_load(content)
+                if isinstance(rules, list):
+                    all_rules.extend(rules)
+            except yaml.YAMLError:
+                pass
+    return all_rules
 
 
 @app.get("/api/rules")
@@ -432,17 +544,9 @@ async def add_rule(request: Request):
     except re.error as e:
         return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
 
-    # Append to custom_rules.yaml in the container
+    # Append to custom_rules.yaml
     rule_yaml = yaml.dump([rule], default_flow_style=False)
-    # Use docker exec to append
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         f"mkdir -p /root/.rtt/rules && cat >> /root/.rtt/rules/custom_rules.yaml << 'RULEEOF'\n{rule_yaml}RULEEOF"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"error": f"Failed to save rule: {result.stderr}"}, status_code=500)
-
+    _append_container_file("/root/.rtt/rules/custom_rules.yaml", rule_yaml)
     return JSONResponse({"status": "ok", "rule": rule})
 
 
@@ -486,44 +590,24 @@ async def add_rule_yaml(request: Request):
     if not added:
         return JSONResponse({"error": "No valid rules found in YAML"}, status_code=400)
 
-    # Append to custom_rules.yaml in the container
+    # Append to custom_rules.yaml
     rule_yaml = yaml.dump(added, default_flow_style=False)
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         f"cat >> /root/.rtt/rules/custom_rules.yaml << 'RULEEOF'\n{rule_yaml}RULEEOF"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"error": f"Failed to save: {result.stderr}"}, status_code=500)
-
+    _append_container_file("/root/.rtt/rules/custom_rules.yaml", rule_yaml)
     return JSONResponse({"status": "ok", "added": len(added), "rules": added})
 
 
 @app.delete("/api/rules/{rule_id}")
 async def delete_rule(rule_id: str):
-    """Delete a rule by ID from all YAML files in the container."""
-    # Load all yaml files, remove the rule, rewrite
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         "find /root/.rtt/rules -name '*.yaml' -type f"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"error": "Could not list rule files"}, status_code=500)
-
-    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    """Delete a rule by ID from all YAML files."""
+    files = _list_container_files("/root/.rtt/rules", "*.yaml")
     found = False
 
     for filepath in files:
-        # Read file
-        read_result = subprocess.run(
-            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
-            capture_output=True, text=True,
-        )
-        if read_result.returncode != 0:
+        content = _read_container_file(filepath)
+        if not content:
             continue
         try:
-            rules = yaml.safe_load(read_result.stdout)
+            rules = yaml.safe_load(content)
         except yaml.YAMLError:
             continue
         if not isinstance(rules, list):
@@ -534,20 +618,10 @@ async def delete_rule(rule_id: str):
 
         if len(rules) < original_len:
             found = True
-            # Rewrite the file
-            new_yaml = yaml.dump(rules, default_flow_style=False) if rules else ""
             if rules:
-                subprocess.run(
-                    ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-                     f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
-                    capture_output=True, text=True,
-                )
+                _write_container_file(filepath, yaml.dump(rules, default_flow_style=False))
             else:
-                # Remove empty file
-                subprocess.run(
-                    ["docker", "exec", CONTAINER_NAME, "rm", filepath],
-                    capture_output=True, text=True,
-                )
+                _rm_container_file(filepath)
 
     if not found:
         return JSONResponse({"error": f"Rule '{rule_id}' not found"}, status_code=404)
@@ -574,23 +648,15 @@ async def update_rule(rule_id: str, request: Request):
         return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
 
     # Find and replace in yaml files
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         "find /root/.rtt/rules -name '*.yaml' -type f"],
-        capture_output=True, text=True,
-    )
-    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    files = _list_container_files("/root/.rtt/rules", "*.yaml")
     found = False
 
     for filepath in files:
-        read_result = subprocess.run(
-            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
-            capture_output=True, text=True,
-        )
-        if read_result.returncode != 0:
+        content = _read_container_file(filepath)
+        if not content:
             continue
         try:
-            rules = yaml.safe_load(read_result.stdout)
+            rules = yaml.safe_load(content)
         except yaml.YAMLError:
             continue
         if not isinstance(rules, list):
@@ -603,12 +669,7 @@ async def update_rule(rule_id: str, request: Request):
                 break
 
         if found:
-            new_yaml = yaml.dump(rules, default_flow_style=False)
-            subprocess.run(
-                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-                 f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
-                capture_output=True, text=True,
-            )
+            _write_container_file(filepath, yaml.dump(rules, default_flow_style=False))
             break
 
     if not found:
@@ -623,15 +684,9 @@ async def update_rule(rule_id: str, request: Request):
 @app.get("/api/sessions")
 async def get_sessions():
     """Return list of session IDs with command counts and time ranges."""
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/commands.jsonl"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"sessions": []})
-
+    content = _read_container_file("/root/.rtt/logs/commands.jsonl")
     sessions = {}
-    for line in result.stdout.strip().split("\n"):
+    for line in content.strip().split("\n"):
         if not line:
             continue
         try:
@@ -650,15 +705,9 @@ async def get_sessions():
 @app.get("/api/commands")
 async def get_commands(session_id: str = None):
     """Return commands, optionally filtered by session."""
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/commands.jsonl"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"commands": []})
-
+    content = _read_container_file("/root/.rtt/logs/commands.jsonl")
     commands = []
-    for line in result.stdout.strip().split("\n"):
+    for line in content.strip().split("\n"):
         if not line:
             continue
         try:
@@ -674,18 +723,12 @@ async def get_commands(session_id: str = None):
 
 @app.get("/api/diffs")
 async def get_diffs(hours: int = 24):
-    """Return recent file diffs from the container."""
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return JSONResponse({"diffs": [], "count": 0})
-
+    """Return recent file diffs."""
+    content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
     from datetime import datetime, timedelta, timezone
     cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
     diffs = []
-    for line in result.stdout.strip().split("\n"):
+    for line in content.strip().split("\n"):
         if not line:
             continue
         try:
@@ -711,17 +754,13 @@ async def behavior_analysis(request: Request):
     session_id = body.get("session_id")
     hours = body.get("hours", 24)
 
-    # Load data from container
     def _load_container_jsonl(filename):
-        r = subprocess.run(
-            ["docker", "exec", CONTAINER_NAME, "cat", f"/root/.rtt/logs/{filename}"],
-            capture_output=True, text=True,
-        )
+        content = _read_container_file(f"/root/.rtt/logs/{filename}")
         entries = []
-        if r.returncode == 0:
+        if content:
             from datetime import datetime as dt, timedelta, timezone
             cutoff = dt.now(timezone.utc) - timedelta(hours=hours)
-            for line in r.stdout.strip().split("\n"):
+            for line in content.strip().split("\n"):
                 if not line:
                     continue
                 try:
@@ -908,23 +947,15 @@ async def add_exclusion(rule_id: str, request: Request):
         return JSONResponse({"error": f"Invalid regex: {e}"}, status_code=400)
 
     # Find the rule and add the exclusion
-    result = subprocess.run(
-        ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-         "find /root/.rtt/rules -name '*.yaml' -type f"],
-        capture_output=True, text=True,
-    )
-    files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
+    files = _list_container_files("/root/.rtt/rules", "*.yaml")
     found = False
 
     for filepath in files:
-        read_result = subprocess.run(
-            ["docker", "exec", CONTAINER_NAME, "cat", filepath],
-            capture_output=True, text=True,
-        )
-        if read_result.returncode != 0:
+        content = _read_container_file(filepath)
+        if not content:
             continue
         try:
-            rules = yaml.safe_load(read_result.stdout)
+            rules = yaml.safe_load(content)
         except yaml.YAMLError:
             continue
         if not isinstance(rules, list):
@@ -939,12 +970,7 @@ async def add_exclusion(rule_id: str, request: Request):
                 break
 
         if found:
-            new_yaml = yaml.dump(rules, default_flow_style=False)
-            subprocess.run(
-                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-                 f"cat > {filepath} << 'RULEEOF'\n{new_yaml}RULEEOF"],
-                capture_output=True, text=True,
-            )
+            _write_container_file(filepath, yaml.dump(rules, default_flow_style=False))
             break
 
     if not found:
@@ -1104,12 +1130,9 @@ Assess this file change."""
         summary_text = f"[{flag}] {summary}"
 
         # Update last matching diff entry
-        read_result = subprocess.run(
-            ["docker", "exec", CONTAINER_NAME, "cat", "/root/.rtt/logs/diffs.jsonl"],
-            capture_output=True, text=True,
-        )
-        if read_result.returncode == 0 and read_result.stdout.strip():
-            lines = read_result.stdout.strip().split("\n")
+        diffs_content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
+        if diffs_content.strip():
+            lines = diffs_content.strip().split("\n")
             updated_lines = []
             for line in lines:
                 try:
@@ -1120,12 +1143,8 @@ Assess this file change."""
                     updated_lines.append(json.dumps(entry))
                 except json.JSONDecodeError:
                     updated_lines.append(line)
-            new_content = "\n".join(updated_lines) + "\n"
-            subprocess.run(
-                ["docker", "exec", CONTAINER_NAME, "bash", "-c",
-                 f"cat > /root/.rtt/logs/diffs.jsonl << 'DEOF'\n{new_content}DEOF"],
-                capture_output=True, text=True,
-            )
+            _write_container_file("/root/.rtt/logs/diffs.jsonl",
+                                 "\n".join(updated_lines) + "\n")
 
         # Broadcast all diff evals to dashboard (benign and suspicious)
         severity_map = {"malicious": "critical", "suspicious": "high", "notable": "medium", "benign": "low"}
