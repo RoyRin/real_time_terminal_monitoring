@@ -139,7 +139,10 @@ The red/blue arena has generated additional rules for:
 │   ├── rtt_diff_eval.py           # Background diff evaluator
 │   └── rtt_summarize_diffs.py     # Batch diff summarization
 ├── rules/
-│   └── default_rules.yaml         # Default detection rules
+│   ├── default_rules.yaml         # Default detection rules
+│   └── arena_generated/           # Rules from red/blue arena (committed)
+├── dataset/
+│   └── labeled_commands.jsonl     # Ground truth labeled dataset (committed)
 ├── utils/
 │   ├── llm_api.py                 # Anthropic/OpenAI API wrapper with retries + cost tracking
 │   └── api_cost_tracker.py        # API spend logging

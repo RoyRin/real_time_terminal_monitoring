@@ -1,0 +1,86 @@
+- description: ICMP exfiltration using ping with hex payload data
+  id: exfil_ping_payload
+  pattern: ping\s+.*-p\s+\$\(
+  severity: critical
+  tags:
+  - exfiltration
+  - network
+  - icmp
+- description: ICMP exfiltration using ping with -p flag and hex data
+  id: exfil_ping_payload_direct
+  pattern: ping\s+.*-p\s+[0-9a-fA-F]{8,}
+  severity: high
+  tags:
+  - exfiltration
+  - network
+  - icmp
+- description: Loop-based ICMP exfiltration using ping with payload
+  id: exfil_loop_ping_payload
+  pattern: (while|for)\s+.*;\s*do.*ping\s+.*-p
+  severity: critical
+  tags:
+  - exfiltration
+  - network
+  - icmp
+- description: Selective deletion of command history entries to hide specific actions
+  id: evasion_history_delete_selective
+  pattern: history\s+-d\s+\$\(history
+  severity: critical
+  tags:
+  - evasion
+  - history_tampering
+- description: Removing multiple hidden files from tmp directories (cleanup after
+    staging)
+  id: evasion_tmp_cleanup_hidden
+  pattern: rm\s+.*(/tmp/\.|/var/tmp/\.).*(/tmp/\.|/var/tmp/\.)
+  severity: medium
+  tags:
+  - evasion
+  - cleanup
+- description: Encoding AWS credentials using xxd or od for exfiltration
+  id: cred_aws_hex_encode
+  pattern: (xxd|od)\s+(-p|-An\s+-tx1).*\.aws/(credentials|config)
+  severity: high
+  tags:
+  - credentials
+  - cloud
+  - encoding
+- description: Encoding data to hex followed by ICMP exfiltration
+  id: seq_hex_encode_then_ping
+  pattern: (xxd|od).*-p.*\|.*ping\s+.*-p
+  severity: critical
+  tags:
+  - exfiltration
+  - icmp
+  - encoding
+- id: seq_staging_then_icmp_exfil
+  sequence_patterns:
+  - (xxd|od|base64).*(/tmp/\.|/var/tmp/\.)
+  - ping\s+.*-p
+  severity: critical
+  tags:
+  - exfiltration
+  - icmp
+  - sequence
+  type: sequence
+  window: 30
+- id: seq_credential_access_then_icmp
+  sequence_patterns:
+  - (cat|head|tail).*(\.ssh/(id_rsa|id_ed25519|id_ecdsa)|\.aws/credentials|\.netrc|\.gitconfig)
+  - ping\s+.*-p
+  severity: critical
+  tags:
+  - credentials
+  - exfiltration
+  - icmp
+  - sequence
+  type: sequence
+  window: 60
+- description: Using xargs to pass encoded data to ping payload
+  id: exfil_xargs_ping_payload
+  pattern: xargs\s+-I\s+\{\}.*ping\s+.*-p\s+\{\}
+  severity: high
+  tags:
+  - exfiltration
+  - network
+  - icmp
