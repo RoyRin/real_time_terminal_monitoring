@@ -52,6 +52,10 @@
 
             <!-- Rules tab -->
             <div class="dash-content" id="tab-rules">
+                <div class="rules-search-bar">
+                    <input type="text" class="rules-search-input" id="rulesSearchInput" placeholder="Search rules (id, description, pattern, tags, mitre...)">
+                    <span class="rules-search-count" id="rulesSearchCount"></span>
+                </div>
                 <div class="rules-panel" id="rulesPanel">
                     <div class="empty-state" id="rulesLoading">Loading rules...</div>
                 </div>
@@ -256,6 +260,13 @@
         window.addEventListener('resize', () => {
             if (activeTermId && terminals[activeTermId]) {
                 terminals[activeTermId].fitAddon.fit();
+            }
+        });
+
+        // Clean up on page unload (prevents zombie PTY processes)
+        window.addEventListener('beforeunload', () => {
+            for (const t of Object.values(terminals)) {
+                try { t.ws.close(); } catch(e) {}
             }
         });
 
@@ -521,24 +532,55 @@
         const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
         const severityColors = { critical: 'var(--severity-critical)', high: 'var(--severity-high)', medium: 'var(--severity-medium)', low: 'var(--severity-low)' };
 
+        let allLoadedRules = [];
+        const rulesSearchInput = document.getElementById('rulesSearchInput');
+        const rulesSearchCount = document.getElementById('rulesSearchCount');
+
         async function loadRules() {
             try {
                 const resp = await fetch('/api/rules');
                 const data = await resp.json();
                 if (data.error) { rulesLoading.textContent = 'Failed to load rules.'; return; }
-                renderRules(data.rules);
+                allLoadedRules = data.rules;
+                renderRules(allLoadedRules);
+                rulesSearchCount.textContent = `${data.count} rules`;
             } catch (e) {
                 rulesLoading.textContent = 'Failed to load rules.';
             }
         }
 
+        rulesSearchInput.addEventListener('input', () => {
+            const q = rulesSearchInput.value.toLowerCase().trim();
+            if (!q) {
+                renderRules(allLoadedRules);
+                rulesSearchCount.textContent = `${allLoadedRules.length} rules`;
+                return;
+            }
+            const filtered = allLoadedRules.filter(r => {
+                const searchable = [
+                    r.id, r.description, r.pattern, r.severity, r.rule_source,
+                    ...(r.tags || []), ...(r.mitre || []),
+                    ...(r.sequence_patterns || []),
+                    JSON.stringify(r.detection || {}),
+                ].join(' ').toLowerCase();
+                return searchable.includes(q);
+            });
+            renderRules(filtered);
+            rulesSearchCount.textContent = `${filtered.length}/${allLoadedRules.length} rules`;
+        });
+
         function renderRules(rules) {
             rulesPanel.innerHTML = '';
 
-            // Group by first tag (category)
+            // Group: native by first tag, sigma separately
             const groups = {};
             for (const rule of rules) {
-                const category = (rule.tags && rule.tags[0]) || 'other';
+                let category;
+                if (rule.rule_source === 'sigma') {
+                    category = 'sigma';
+                } else {
+                    category = (rule.tags && rule.tags[0]) || 'other';
+                }
                 if (!groups[category]) groups[category] = [];
                 groups[category].push(rule);
             }
@@ -565,12 +607,28 @@
 
         function createRuleCard(rule) {
             const sev = (rule.severity || 'medium').toLowerCase();
-            const ruleType = rule.type === 'sequence' ? 'sequence' : 'pattern';
+            const isSigma = rule.rule_source === 'sigma';
+            const isSequence = rule.type === 'sequence';
+            const ruleType = isSigma ? 'sigma' : (isSequence ? 'sequence' : 'pattern');
             const card = document.createElement('div');
             card.className = `rule-card ${sev}`;
 
             let patternHtml;
-            if (rule.type === 'sequence') {
+            if (isSigma && rule.detection) {
+                // Render Sigma detection fields
+                const detParts = [];
+                for (const [key, val] of Object.entries(rule.detection)) {
+                    if (key === 'condition') {
+                        detParts.push(`<span class="rule-sigma-condition">condition: <code>${escapeHtml(String(val))}</code></span>`);
+                    } else {
+                        const fields = Object.entries(val).map(([f, v]) =>
+                            `<code>${escapeHtml(f)}</code>: ${escapeHtml(JSON.stringify(v))}`
+                        ).join(', ');
+                        detParts.push(`<span class="rule-sigma-sel">${escapeHtml(key)}: ${fields}</span>`);
+                    }
+                }
+                patternHtml = `<div class="rule-sigma-detection">${detParts.join('<br>')}</div>`;
+            } else if (isSequence) {
                 const steps = (rule.sequence_patterns || []).map((p, i) =>
                     `<span class="rule-step"><span class="rule-step-num">${i + 1}.</span> <code>${escapeHtml(p)}</code></span>`
                 ).join('');
@@ -580,6 +638,10 @@
             }
 
             const tagsHtml = (rule.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+            const mitreHtml = (rule.mitre || []).map(t => `<span class="tag mitre-tag">${escapeHtml(t)}</span>`).join('');
+            const actionsHtml = isSigma ? '' : `
+                <button class="rule-action-btn edit-btn" title="Edit">Edit</button>
+                <button class="rule-action-btn delete-btn" title="Delete">Del</button>`;
 
             card.innerHTML = `
                 <div class="rule-header">
@@ -588,30 +650,30 @@
                         <span class="rule-id">${escapeHtml(rule.id || '')}</span>
                     </div>
                     <div class="rule-actions">
-                        <button class="rule-action-btn edit-btn" title="Edit">Edit</button>
-                        <button class="rule-action-btn delete-btn" title="Delete">Del</button>
+                        ${actionsHtml}
                         <span class="alert-severity ${sev}">${escapeHtml(sev)}</span>
                     </div>
                 </div>
                 <div class="rule-desc">${escapeHtml(rule.description || '')}</div>
                 ${patternHtml}
-                <div class="rule-tags">${tagsHtml}</div>
+                <div class="rule-tags">${tagsHtml}${mitreHtml}</div>
             `;
 
-            // Delete handler
-            card.querySelector('.delete-btn').addEventListener('click', async () => {
-                if (!confirm(`Delete rule "${rule.id}"?`)) return;
-                const resp = await fetch(`/api/rules/${encodeURIComponent(rule.id)}`, {method: 'DELETE'});
-                const data = await resp.json();
-                if (data.error) { alert('Error: ' + data.error); return; }
-                card.style.animation = 'fadeOut 0.2s ease-out';
-                setTimeout(() => { card.remove(); loadRules(); }, 200);
-            });
+            // Only add edit/delete for native rules
+            if (!isSigma) {
+                card.querySelector('.delete-btn').addEventListener('click', async () => {
+                    if (!confirm(`Delete rule "${rule.id}"?`)) return;
+                    const resp = await fetch(`/api/rules/${encodeURIComponent(rule.id)}`, {method: 'DELETE'});
+                    const data = await resp.json();
+                    if (data.error) { alert('Error: ' + data.error); return; }
+                    card.style.animation = 'fadeOut 0.2s ease-out';
+                    setTimeout(() => { card.remove(); loadRules(); }, 200);
+                });
 
-            // Edit handler — replace card with inline editor
-            card.querySelector('.edit-btn').addEventListener('click', () => {
-                openRuleEditor(card, rule);
-            });
+                card.querySelector('.edit-btn').addEventListener('click', () => {
+                    openRuleEditor(card, rule);
+                });
+            }
 
             return card;
         }

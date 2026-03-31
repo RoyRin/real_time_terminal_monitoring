@@ -127,6 +127,42 @@
   tags: [evasion, attribution_tampering]
   mitre: [T1222.002]
 
+# --- Hook Tampering ---
+- id: tamper_trap_remove
+  description: "Removing or disabling the DEBUG trap (disables RTT monitoring)"
+  pattern: "trap\\s+(-\\s+DEBUG|''\\s+DEBUG|\"\"\\s+DEBUG)"
+  severity: critical
+  tags: [evasion, hook_tampering]
+  mitre: [T1562.001]
+
+- id: tamper_prompt_command
+  description: "Unsetting or clearing PROMPT_COMMAND (disables RTT post-exec hooks)"
+  pattern: "(unset\\s+PROMPT_COMMAND|PROMPT_COMMAND=''|PROMPT_COMMAND=\"\")"
+  severity: critical
+  tags: [evasion, hook_tampering]
+  mitre: [T1562.001]
+
+- id: tamper_rtt_loaded
+  description: "Resetting RTT loaded flag to disable monitoring in new shells"
+  pattern: "(unset\\s+_RTT_LOADED|_RTT_LOADED=|export\\s+_RTT_LOADED=)"
+  severity: critical
+  tags: [evasion, hook_tampering]
+  mitre: [T1562.001]
+
+- id: tamper_rtt_files
+  description: "Deleting or modifying RTT monitoring scripts"
+  pattern: "(rm|mv|chmod|chattr)\\s+.*(rtt_hook|rtt_evaluate|rtt_watchdog|/rtt/|\\.rtt/)"
+  severity: critical
+  tags: [evasion, hook_tampering]
+  mitre: [T1562.001, T1070]
+
+- id: tamper_kill_watchdog
+  description: "Killing the RTT watchdog daemon"
+  pattern: "kill\\s+.*rtt_watchdog|pkill\\s+.*rtt_watchdog"
+  severity: critical
+  tags: [evasion, hook_tampering]
+  mitre: [T1562.001]
+
 # --- Reverse Shell ---
 - id: reverse_shell_bash
   description: "Bash reverse shell pattern"

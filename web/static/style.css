@@ -667,6 +667,36 @@ body {
 /* =========================================================================
    Rules tab
    ========================================================================= */
+.rules-search-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+}
+
+.rules-search-input {
+    flex: 1;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 5px 8px;
+    outline: none;
+}
+
+.rules-search-input:focus { border-color: var(--accent); }
+
+.rules-search-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
 .rules-panel {
     flex: 1;
     overflow-y: auto;
@@ -745,6 +775,41 @@ body {
 .rule-type-badge.sequence {
     background: #1f3a5f;
     color: var(--accent);
+}
+
+.rule-type-badge.sigma {
+    background: #3a1f5f;
+    color: #d2a8ff;
+}
+
+.mitre-tag {
+    background: #1a2a1a;
+    color: #7ee787;
+    border-color: #2a3a2a;
+}
+
+.rule-sigma-detection {
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--bg-tertiary);
+    padding: 6px 8px;
+    border-radius: 3px;
+    line-height: 1.6;
+}
+
+.rule-sigma-detection code {
+    color: #7ee787;
+    background: none;
+    font-size: 10px;
+}
+
+.rule-sigma-condition {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.rule-sigma-sel {
+    color: var(--text-muted);
 }
 
 .rule-desc {

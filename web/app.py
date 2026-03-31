@@ -185,9 +185,8 @@ class EventBroadcaster:
                     except json.JSONDecodeError:
                         continue
 
-                    # Auto-evaluate new diffs in background
-                    if event_type == "diff" and data.get("diff_summary") is None:
-                        asyncio.create_task(self._evaluate_diff(data))
+                    # Diff evaluation is handled by /api/eval-diff (called by hook via curl)
+                    # Don't auto-evaluate here to avoid duplicate alerts
 
                     msg = json.dumps({"type": event_type, "data": data})
                     dead = set()
@@ -515,10 +514,48 @@ def _load_all_container_rules():
 
 @app.get("/api/rules")
 async def get_rules():
-    rules = _load_all_container_rules()
-    if rules is None:
-        return JSONResponse({"error": "Could not read rules"}, status_code=500)
-    return JSONResponse({"rules": rules, "count": len(rules)})
+    native_rules = _load_all_container_rules()
+    if native_rules is None:
+        native_rules = []
+
+    # Mark native rules
+    for r in native_rules:
+        r["rule_source"] = "native"
+
+    # Load Sigma rules
+    sigma_rules = []
+    try:
+        from rtt.sigma import SigmaLoader
+        for sigma_dir in [os.path.join(RTT_DIR, "sigma_rules"),
+                          str(PROJECT_ROOT / "sigma_rules")]:
+            if os.path.isdir(sigma_dir):
+                loader = SigmaLoader(sigma_dir)
+                loader.load()
+                for sr in loader.rules:
+                    sigma_rules.append({
+                        "id": f"sigma_{sr.id[:8]}",
+                        "description": sr.title,
+                        "severity": sr.severity,
+                        "tags": sr.tags,
+                        "mitre": sr.mitre_techniques,
+                        "rule_source": "sigma",
+                        "sigma_level": sr.level,
+                        "detection": sr.detection,
+                        "falsepositives": sr.falsepositives,
+                    })
+    except ImportError:
+        pass
+
+    # Dedup sigma rules by ID
+    seen = set()
+    deduped_sigma = []
+    for r in sigma_rules:
+        if r["id"] not in seen:
+            seen.add(r["id"])
+            deduped_sigma.append(r)
+
+    all_rules = native_rules + deduped_sigma
+    return JSONResponse({"rules": all_rules, "count": len(all_rules)})
 
 
 @app.post("/api/rules/add")

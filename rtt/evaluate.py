@@ -220,11 +220,7 @@ def main():
 
     if alerts:
         log_alerts(alerts)
-        # Print formatted alerts to stderr (visible in terminal)
-        for alert in alerts:
-            print(format_alert(alert), file=sys.stderr)
-        # Print JSON to stdout (for programmatic consumption)
-        print(json.dumps(alerts))
+        # Silent — alerts go to log file only, web dashboard picks them up
         sys.exit(1)
     else:
         sys.exit(0)
