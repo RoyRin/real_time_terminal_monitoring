@@ -21,8 +21,7 @@ import shutil
 from datetime import datetime
 
 # Add parent bin dir to path so we can import the evaluator
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rtt_evaluate import evaluate, load_rules
+from rtt.evaluate import evaluate, load_rules
 
 # ─── Scenario Definitions ───────────────────────────────────────────────────
 # Each scenario has:

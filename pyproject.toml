@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rtt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Real-Time Terminal Monitoring — two-tier command detection system"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -29,19 +29,18 @@ dev = [
 ]
 
 [project.scripts]
-rtt-evaluate = "bin.rtt_evaluate:main"
-rtt-analyze = "bin.rtt_analyze:main"
-rtt-search = "bin.rtt_search:main"
-rtt-benchmark = "bin.rtt_benchmark:main"
-rtt-arena = "bin.rtt_arena:main"
-rtt-behavior = "bin.rtt_behavior:main"
-rtt-summarize-diffs = "bin.rtt_summarize_diffs:main"
-rtt-dataset = "bin.rtt_dataset:main"
-rtt-pipeline = "bin.rtt_full_pipeline:main"
+rtt-evaluate = "rtt.evaluate:main"
+rtt-analyze = "rtt.cli.analyze:main"
+rtt-search = "rtt.cli.search:main"
+rtt-benchmark = "rtt.cli.benchmark:main"
+rtt-behavior = "rtt.cli.behavior:main"
+rtt-dataset = "rtt.cli.dataset:main"
+rtt-summarize-diffs = "rtt.cli.summarize_diffs:main"
+rtt-arena = "rtt.arena.arena:main"
+rtt-pipeline = "rtt.arena.pipeline:main"
 
 [tool.setuptools.packages.find]
-include = ["bin*", "utils*", "hooks*", "rules*"]
+include = ["rtt*"]
 
 [tool.setuptools.package-data]
-rules = ["*.yaml"]
-hooks = ["*.sh"]
+"*" = ["*.yaml", "*.yml", "*.sh", "*.jsonl"]

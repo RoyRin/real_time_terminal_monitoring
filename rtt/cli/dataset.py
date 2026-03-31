@@ -20,11 +20,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
-sys.path.insert(0, str(PROJECT_ROOT / "bin"))
 
-from rtt_evaluate import evaluate, load_rules, evaluate_single_rule
+from rtt.evaluate import evaluate, load_rules, evaluate_single_rule
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 DATASET_DIR = os.path.join(RTT_DIR, "dataset")

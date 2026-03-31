@@ -18,8 +18,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # Add project root to path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 LOGS_DIR = os.path.join(RTT_DIR, "logs")
@@ -165,7 +163,7 @@ Lines added: {diff_entry.get('diff_lines_added', 0)}, removed: {diff_entry.get('
 Assess this file change."""
 
     try:
-        from utils.llm_api import anthropic_completion
+        from rtt.utils.llm_api import anthropic_completion
 
         response = anthropic_completion(
             prompt=prompt,

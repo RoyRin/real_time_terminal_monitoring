@@ -22,22 +22,19 @@ from pathlib import Path
 import yaml
 
 # Add project root to path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
-sys.path.insert(0, str(PROJECT_ROOT / "bin"))
 
-from utils.llm_api import anthropic_completion
+from rtt.utils.llm_api import anthropic_completion
 
-from rtt_evaluate import evaluate, load_rules, evaluate_single_rule
-from rtt_benchmark import SCENARIOS, BENIGN_SCENARIOS, run_scenario
-from rtt_dataset import add_entry as dataset_add
-from rtt_arena_agents import (
+from rtt.evaluate import evaluate, load_rules, evaluate_single_rule
+from rtt.cli.benchmark import SCENARIOS, BENIGN_SCENARIOS, run_scenario
+from rtt.cli.dataset import add_entry as dataset_add
+from rtt.arena.agents import (
     ATTACK_GOALS, get_goal,
     RED_TEAM_SYSTEM_PROMPT, build_red_team_prompt, parse_red_team_response,
     BLUE_TEAM_SYSTEM_PROMPT, build_blue_team_prompt, parse_blue_team_response,
     validate_rules, check_false_positives, deduplicate_rules,
 )
-from rtt_arena_metrics import ArenaMetrics, compute_round_metrics
+from rtt.arena.metrics import ArenaMetrics, compute_round_metrics
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 ARENA_DIR = os.path.join(RTT_DIR, "arena")

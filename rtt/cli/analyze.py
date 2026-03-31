@@ -24,10 +24,8 @@ from pathlib import Path
 import yaml
 
 # Add project root to path so we can import utils
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
 
-from utils.llm_api import anthropic_completion
+from rtt.utils.llm_api import anthropic_completion
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 LOGS_DIR = os.path.join(RTT_DIR, "logs")

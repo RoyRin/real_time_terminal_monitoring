@@ -15,10 +15,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
 
-from utils.llm_api import anthropic_completion
+from rtt.utils.llm_api import anthropic_completion
 
 RTT_DIR = os.path.expanduser("~/.rtt")
 LOGS_DIR = os.path.join(RTT_DIR, "logs")

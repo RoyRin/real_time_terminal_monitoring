@@ -10,8 +10,8 @@ RUN pip install --no-cache-dir pyyaml
 
 # Copy RTT components
 COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
-COPY bin/rtt_evaluate.py /opt/rtt/bin/rtt_evaluate.py
-COPY bin/rtt_diff_eval.py /opt/rtt/bin/rtt_diff_eval.py
+COPY rtt/evaluate.py /opt/rtt/rtt/evaluate.py
+COPY rtt/sigma.py /opt/rtt/rtt/sigma.py
 COPY rules/default_rules.yaml /opt/rtt/rules/default_rules.yaml
 
 # Create base directories (volumes will mount over these)
@@ -22,7 +22,7 @@ COPY web/entrypoint.sh /opt/rtt/entrypoint.sh
 RUN chmod +x /opt/rtt/entrypoint.sh
 
 # Configure bash to source the RTT hook
-RUN echo 'export RTT_EVALUATE=/opt/rtt/bin/rtt_evaluate.py' >> /root/.bashrc && \
+RUN echo 'export RTT_EVALUATE=/opt/rtt/rtt/evaluate.py' >> /root/.bashrc && \
     echo 'source /opt/rtt/hooks/rtt_hook.sh' >> /root/.bashrc
 
 ENTRYPOINT ["/opt/rtt/entrypoint.sh"]

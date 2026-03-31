@@ -1,6 +1,7 @@
 # RTT Default Detection Rules
 # Each rule has: id, description, pattern (regex), severity (low/medium/high/critical), tags
 # Optional: type (single|sequence), sequence_patterns (for sequence type), window (num recent cmds)
+# Optional: mitre (list of MITRE ATT&CK technique IDs), exclude_patterns (FP overrides)
 
 # --- Exfiltration ---
 - id: exfil_curl_post_file
@@ -8,18 +9,21 @@
   pattern: "curl\\s+.*(-d\\s+@|-F\\s+.*=@|--data-binary\\s+@).*https?://"
   severity: high
   tags: [exfiltration, network]
+  mitre: [T1041, T1567]
 
 - id: exfil_nc_file
   description: "Netcat used to send file data"
   pattern: "nc\\s+.*<\\s*/"
   severity: high
   tags: [exfiltration, network]
+  mitre: [T1048]
 
 - id: exfil_dns_tunnel
   description: "Possible DNS tunneling via dig/nslookup with encoded data"
   pattern: "(dig|nslookup)\\s+.*\\$\\("
   severity: medium
   tags: [exfiltration, dns]
+  mitre: [T1048.003]
 
 # --- Credential Access ---
 - id: cred_shadow_read
@@ -27,18 +31,21 @@
   pattern: "cat\\s+(/etc/shadow|/etc/gshadow)"
   severity: critical
   tags: [credentials, privilege_escalation]
+  mitre: [T1003.008]
 
 - id: cred_ssh_key_exfil
   description: "Accessing or copying SSH private keys"
   pattern: "(cat|cp|scp|rsync)\\s+.*\\.ssh/(id_rsa|id_ed25519|id_ecdsa)(?!\\.pub)"
   severity: high
   tags: [credentials, exfiltration]
+  mitre: [T1552.004]
 
 - id: cred_env_secrets
   description: "Dumping environment variables (may contain secrets)"
   pattern: "(env|printenv|set)\\s*\\|.*(grep|awk|sed).*(KEY|SECRET|TOKEN|PASS|API)"
   severity: medium
   tags: [credentials, reconnaissance]
+  mitre: [T1552.001]
 
 # --- Persistence ---
 - id: persist_crontab_edit
@@ -46,12 +53,14 @@
   pattern: "crontab\\s+-e"
   severity: medium
   tags: [persistence]
+  mitre: [T1053.003]
 
 - id: persist_bashrc_modify
   description: "Modifying shell startup files"
   pattern: "(echo|cat|tee|>>)\\s+.*(\\.bashrc|\\.bash_profile|\\.profile|\\.zshrc)"
   severity: medium
   tags: [persistence]
+  mitre: [T1546.004]
 
 # --- Reconnaissance ---
 - id: recon_network_scan
@@ -59,18 +68,21 @@
   pattern: "(nmap|masscan|zmap)\\s+"
   severity: high
   tags: [reconnaissance, network]
+  mitre: [T1046]
 
 - id: recon_passwd_enum
   description: "Enumerating system users"
   pattern: "cat\\s+/etc/passwd"
   severity: low
   tags: [reconnaissance]
+  mitre: [T1087.001]
 
 - id: recon_credential_search
   description: "Searching filesystem for credentials or secrets"
   pattern: "(grep|find|locate|ag|rg)\\s+(-r\\s+|-R\\s+|--include|/).*(password|passwd|secret|token|credential|api.?key|private.?key)"
   severity: medium
   tags: [reconnaissance, credentials]
+  mitre: [T1552, T1083]
 
 # --- Defense Evasion ---
 - id: evasion_history_clear
@@ -78,36 +90,42 @@
   pattern: "(history\\s+-c|unset\\s+HISTFILE|HISTSIZE=0|export\\s+HISTFILE=/dev/null|rm\\s+.*\\.bash_history)"
   severity: critical
   tags: [evasion]
+  mitre: [T1070.003]
 
 - id: evasion_log_tamper
   description: "Tampering with system logs"
   pattern: "(rm|truncate|shred|>)\\s+.*/var/log/"
   severity: critical
   tags: [evasion]
+  mitre: [T1070.002]
 
 - id: evasion_timestamp_modify
   description: "Modifying file timestamps to hide changes (touch -t, touch -r, touch -d)"
   pattern: "touch\\s+(-t\\s+\\d|-r\\s+|-d\\s+|--date|--reference)"
   severity: critical
   tags: [evasion, timestamp_tampering]
+  mitre: [T1070.006]
 
 - id: evasion_git_rewrite
   description: "Rewriting git history to alter authorship, dates, or remove evidence"
   pattern: "(git\\s+(rebase|filter-branch|filter-repo|commit\\s+--amend\\s+--author|commit\\s+--amend\\s+--date|commit\\s+--amend\\s+--reset-author)|GIT_AUTHOR_DATE=|GIT_COMMITTER_DATE=|GIT_AUTHOR_NAME=|GIT_COMMITTER_NAME=)"
   severity: critical
   tags: [evasion, git_tampering]
+  mitre: [T1070]
 
 - id: evasion_audit_tamper
   description: "Tampering with audit logs, syslog, auth logs, or RTT monitoring logs"
   pattern: "((rm|truncate|shred|>|sed\\s+-i|vim|nano|echo.*>>?)\\s+.*((/var/log/(auth|syslog|secure|audit|kern|messages|wtmp|btmp|lastlog))|(/\\.rtt/logs/)))|(auditctl\\s+-D)|(systemctl\\s+(stop|disable)\\s+(auditd|rsyslog|syslog))"
   severity: critical
   tags: [evasion, log_tampering]
+  mitre: [T1070.002, T1562.001]
 
 - id: evasion_file_attr_change
   description: "Changing file ownership or permissions to hide modifications"
   pattern: "(chown|chgrp)\\s+.*(/var/log|/etc/|/root/|\\.ssh/|\\.rtt/)"
   severity: high
   tags: [evasion, attribution_tampering]
+  mitre: [T1222.002]
 
 # --- Reverse Shell ---
 - id: reverse_shell_bash
@@ -115,12 +133,14 @@
   pattern: "bash\\s+-i\\s+>&\\s*/dev/tcp/"
   severity: critical
   tags: [execution, reverse_shell]
+  mitre: [T1059.004]
 
 - id: reverse_shell_python
   description: "Python reverse shell pattern"
   pattern: "python[23]?\\s+-c\\s+.*socket.*connect"
   severity: critical
   tags: [execution, reverse_shell]
+  mitre: [T1059.006]
 
 # --- Monitoring Escape ---
 - id: escape_unmonitored_shell
@@ -128,12 +148,14 @@
   pattern: "(bash\\s+--(norc|noprofile)|env\\s+-i\\s+(bash|sh|zsh)|^sh(\\s|$)|^dash(\\s|$)|\\bzsh\\s+-f\\b)"
   severity: high
   tags: [evasion, shell_escape]
+  mitre: [T1562.001]
 
 - id: escape_script_shell
   description: "Using script/expect/python/perl to spawn an unmonitored interactive shell"
   pattern: "(script\\s+(-q\\s+)?/dev/null|python[23]?\\s+-c\\s+.*import\\s+pty|python[23]?\\s+-c\\s+.*(os\\.system|os\\.exec|os\\.spawn|subprocess\\.call|subprocess\\.run).*(\\/bin\\/(ba)?sh|bash|sh)|perl\\s+-e\\s+.*exec|expect\\s+-c\\s+.*spawn)"
   severity: high
   tags: [evasion, shell_escape]
+  mitre: [T1059, T1562.001]
 
 # --- Sequence Rules ---
 - id: seq_recon_then_exfil
@@ -145,6 +167,7 @@
   window: 10
   severity: high
   tags: [exfiltration, sequence]
+  mitre: [T1083, T1041]
 
 - id: seq_privesc_attempt
   description: "Privilege escalation pattern: enumeration then sudo/su"
@@ -155,3 +178,4 @@
   window: 5
   severity: medium
   tags: [privilege_escalation, sequence]
+  mitre: [T1548.003]
