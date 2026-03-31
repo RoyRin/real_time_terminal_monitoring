@@ -326,6 +326,7 @@
                     <span class="alert-time">${formatTime(data.ts)}</span>
                 </div>
                 <div class="alert-rule">${escapeHtml(data.description || ruleId || 'Unknown rule')}</div>
+                <div class="alert-rule-id">${escapeHtml(ruleId)}${data.rule_source ? ` (${data.rule_source})` : ''}${data.mitre && data.mitre.length ? ` — ${data.mitre.join(', ')}` : ''}</div>
                 <div class="alert-cmd">$ ${escapeHtml(command)}</div>
                 ${tagsHtml ? `<div class="alert-tags">${tagsHtml}</div>` : ''}
                 <div class="alert-label-bar">

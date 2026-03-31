@@ -374,6 +374,13 @@ body {
     margin-bottom: 4px;
 }
 
+.alert-rule-id {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: 'SF Mono', 'Cascadia Code', monospace;
+    margin-bottom: 4px;
+}
+
 .alert-cmd {
     font-size: 11px;
     color: var(--severity-high);

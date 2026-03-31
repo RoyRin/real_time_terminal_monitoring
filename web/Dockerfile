@@ -12,7 +12,9 @@ RUN pip install --no-cache-dir pyyaml
 COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
 COPY rtt/evaluate.py /opt/rtt/rtt/evaluate.py
 COPY rtt/sigma.py /opt/rtt/rtt/sigma.py
+COPY rtt/__init__.py /opt/rtt/rtt/__init__.py
 COPY rules/default_rules.yaml /opt/rtt/rules/default_rules.yaml
+COPY sigma_rules/ /opt/rtt/sigma_rules/
 
 # Create base directories (volumes will mount over these)
 RUN mkdir -p /root/.rtt/logs /root/.rtt/rules/llm_generated /root/.rtt/reports

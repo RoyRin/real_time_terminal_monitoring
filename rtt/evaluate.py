@@ -117,15 +117,20 @@ def load_sigma_rules():
     """Load Sigma rules if available."""
     try:
         from rtt.sigma import SigmaLoader
-        all_sigma = []
-        for sigma_dir in [SIGMA_DIR, PROJECT_SIGMA_DIR]:
-            if os.path.isdir(sigma_dir):
-                loader = SigmaLoader(sigma_dir)
-                loader.load()
-                all_sigma.extend(loader.rules)
-        return all_sigma
     except ImportError:
-        return []
+        try:
+            # Fallback for running as standalone script (e.g., in Docker container)
+            from sigma import SigmaLoader
+        except ImportError:
+            return []
+
+    all_sigma = []
+    for sigma_dir in [SIGMA_DIR, PROJECT_SIGMA_DIR]:
+        if os.path.isdir(sigma_dir):
+            loader = SigmaLoader(sigma_dir)
+            loader.load()
+            all_sigma.extend(loader.rules)
+    return all_sigma
 
 
 def evaluate(command, session_id=None):
@@ -161,7 +166,10 @@ def evaluate(command, session_id=None):
     sigma_rules = load_sigma_rules()
     if sigma_rules:
         try:
-            from rtt.sigma import evaluate_sigma_rules
+            try:
+                from rtt.sigma import evaluate_sigma_rules
+            except ImportError:
+                from sigma import evaluate_sigma_rules
             sigma_alerts = evaluate_sigma_rules(sigma_rules, command, session_id)
             # Dedup: skip sigma alerts whose title matches an already-seen description
             seen_ids = set()
