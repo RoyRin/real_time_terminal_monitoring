@@ -4,11 +4,12 @@
 
 - [ ] **Heartbeat daemon** — background process that the web server expects to hear from every N seconds. If a terminal session stops sending commands/heartbeats, dashboard alerts "Session X went silent." Catches users escaping to unmonitored shells or killing the hook.
 
-- [ ] **Alert-based blocking via web layer** — instead of trying to block in the bash hook (unreliable), the web server controls the xterm.js websocket:
-  - On CRITICAL alert: freeze the terminal websocket, stop relaying keystrokes
-  - Show modal overlay: "CRITICAL alert triggered. Admin notified."
-  - Optionally require admin approval to resume
-  - This works because we control the PTY relay, not bash itself
+- [ ] **Real-time prevention** — currently monitoring-only. Prevention is hard because:
+  - Bash DEBUG trap cannot reliably block execution
+  - PTY-level interception breaks tab completion and terminal features
+  - Reactive Ctrl+C after Enter has race conditions
+  - Best path forward: kernel-level enforcement (eBPF/seccomp) or restricted shell wrapper
+  - For now, the system focuses on detection + alerting, not prevention
 
 - [ ] **Page refresh hanging** — old websocket connections don't close cleanly on refresh, causing the page to hang. Need proper cleanup of PTY/docker exec processes on disconnect.
 

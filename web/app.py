@@ -409,12 +409,10 @@ async def terminal_ws(websocket: WebSocket):
     await websocket.accept()
 
     loop = asyncio.get_event_loop()
-
-    # Get initial size from client (if sent quickly), default 24x80
     master_fd, proc = await loop.run_in_executor(None, _open_docker_shell)
 
     async def read_pty():
-        """Read from PTY master, send to websocket as binary."""
+        """Read from PTY master, send to websocket."""
         try:
             while proc.poll() is None:
                 try:
@@ -428,7 +426,7 @@ async def terminal_ws(websocket: WebSocket):
             pass
 
     async def write_pty():
-        """Read from websocket, write to PTY master."""
+        """Read from websocket, write to PTY master. Pure passthrough."""
         try:
             while proc.poll() is None:
                 msg = await websocket.receive()
