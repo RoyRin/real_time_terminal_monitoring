@@ -23,9 +23,11 @@ from datetime import datetime
 import yaml
 
 RTT_DIR = os.path.expanduser("~/.rtt")
-RULES_DIR = os.path.join(RTT_DIR, "rules")
-SIGMA_DIR = os.path.join(RTT_DIR, "sigma_rules")
-LOGS_DIR = os.path.join(RTT_DIR, "logs")
+# RTT_RULES_DIR env override allows hermetic tests / alt rule sets without touching ~/.rtt.
+# When unset, behaviour is unchanged: ~/.rtt/rules.
+RULES_DIR = os.environ.get("RTT_RULES_DIR") or os.path.join(RTT_DIR, "rules")
+SIGMA_DIR = os.environ.get("RTT_SIGMA_DIR") or os.path.join(RTT_DIR, "sigma_rules")
+LOGS_DIR = os.environ.get("RTT_LOGS_DIR") or os.path.join(RTT_DIR, "logs")
 COMMANDS_LOG = os.path.join(LOGS_DIR, "commands.jsonl")
 ALERTS_LOG = os.path.join(LOGS_DIR, "alerts.jsonl")
 
