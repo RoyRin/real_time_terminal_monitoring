@@ -183,12 +183,38 @@ def evaluate(command, session_id=None):
     return alerts
 
 
+# Counter for invalid alerts rejected at the contract boundary. Process-local;
+# the future rtt-sink will export this as a metric.
+INVALID_ALERTS_REJECTED = 0
+
+
 def log_alerts(alerts):
-    """Append alerts to the alerts log."""
+    """Append alerts to the alerts log.
+
+    Each alert is validated against ``rtt.contracts.Alert`` before write.
+    Records that fail validation are logged to stderr and skipped (we do
+    NOT crash the producer — that would lose every other alert in the
+    batch). The reject counter ``INVALID_ALERTS_REJECTED`` is incremented
+    so a future test/metric can detect contract drift in production.
+    """
+    global INVALID_ALERTS_REJECTED
+    from pydantic import ValidationError
+    from rtt.contracts import Alert
+
     os.makedirs(LOGS_DIR, exist_ok=True)
     try:
         with open(ALERTS_LOG, "a") as f:
             for alert in alerts:
+                try:
+                    Alert.model_validate(alert)
+                except ValidationError as ve:
+                    INVALID_ALERTS_REJECTED += 1
+                    print(
+                        f"[rtt] contract violation: alert rejected "
+                        f"(rule_id={alert.get('rule_id')!r}): {ve.errors()[:1]}",
+                        file=sys.stderr,
+                    )
+                    continue
                 f.write(json.dumps(alert) + "\n")
     except IOError as e:
         print(f"[rtt] warning: failed to write alerts: {e}", file=sys.stderr)
