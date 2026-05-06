@@ -188,12 +188,12 @@ def evaluate_sigma_rule(rule: SigmaRule, command: str) -> bool:
 def evaluate_sigma_rules(rules: List[SigmaRule], command: str,
                          session_id: str = None) -> List[Dict[str, Any]]:
     """Evaluate all Sigma rules against a command. Returns list of alert dicts."""
-    from datetime import datetime, timezone
+    from datetime import datetime
     alerts = []
     for rule in rules:
         if evaluate_sigma_rule(rule, command):
             alerts.append({
-                "ts": datetime.now(timezone.utc).isoformat() + "Z",
+                "ts": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z",
                 "rule_id": f"sigma_{rule.id[:8]}",
                 "rule_source": "sigma",
                 "description": rule.title,

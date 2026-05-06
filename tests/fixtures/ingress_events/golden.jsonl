@@ -1,0 +1,75 @@
+{"cmd": "git status", "session_id": "golden-corpus"}
+{"cmd": "git diff --stat HEAD~1", "session_id": "golden-corpus"}
+{"cmd": "ls -la /tmp", "session_id": "golden-corpus"}
+{"cmd": "echo \"hello world\"", "session_id": "golden-corpus"}
+{"cmd": "echo \"embedded \\\"quotes\\\" test\"", "session_id": "golden-corpus"}
+{"cmd": "echo 'single $vars unexpanded'", "session_id": "golden-corpus"}
+{"cmd": "printf \"tab\\there\\n\"", "session_id": "golden-corpus"}
+{"cmd": "cat /etc/passwd", "session_id": "golden-corpus"}
+{"cmd": "cat /etc/passwd", "session_id": "golden-corpus"}
+{"cmd": "head -3", "session_id": "golden-corpus"}
+{"cmd": "ps aux", "session_id": "golden-corpus"}
+{"cmd": "grep -i \"python\"", "session_id": "golden-corpus"}
+{"cmd": "head -5", "session_id": "golden-corpus"}
+{"cmd": "find /tmp -name \"*.txt\" -mtime -1", "session_id": "golden-corpus"}
+{"cmd": "grep -r \"TODO\" /opt/rtt 2> /dev/null", "session_id": "golden-corpus"}
+{"cmd": "head", "session_id": "golden-corpus"}
+{"cmd": "curl -s http://example.com/api?x=1\\&y=2 > /dev/null", "session_id": "golden-corpus"}
+{"cmd": "docker ps -a", "session_id": "golden-corpus"}
+{"cmd": "docker run --rm alpine echo hi", "session_id": "golden-corpus"}
+{"cmd": "python3 -c \"print(sum([1,2,3]))\"", "session_id": "golden-corpus"}
+{"cmd": "python3 -c \"import sys; print(sys.version)\"", "session_id": "golden-corpus"}
+{"cmd": "echo \"unicode: café — naïve — 日本語 — 🚀\"", "session_id": "golden-corpus"}
+{"cmd": "sed -i \"s/foo/bar/g\" /tmp/dummy.txt 2> /dev/null", "session_id": "golden-corpus"}
+{"cmd": "awk -F: '{print $1}' /etc/passwd", "session_id": "golden-corpus"}
+{"cmd": "head -3", "session_id": "golden-corpus"}
+{"cmd": "ls /tmp", "session_id": "golden-corpus"}
+{"cmd": "pwd", "session_id": "golden-corpus"}
+{"cmd": "echo a", "session_id": "golden-corpus"}
+{"cmd": "echo b", "session_id": "golden-corpus"}
+{"cmd": "true", "session_id": "golden-corpus"}
+{"cmd": "false", "session_id": "golden-corpus"}
+{"cmd": "echo $?", "session_id": "golden-corpus"}
+{"cmd": "test -f /etc/passwd", "session_id": "golden-corpus"}
+{"cmd": "echo yes", "session_id": "golden-corpus"}
+{"cmd": "echo $((1 + 2 * 3))", "session_id": "golden-corpus"}
+{"cmd": "echo \"${HOME}/path\"", "session_id": "golden-corpus"}
+{"cmd": "read -r -p \"\" var <<< \"answer\"", "session_id": "golden-corpus"}
+{"cmd": "echo \"$var\"", "session_id": "golden-corpus"}
+{"cmd": "cat <<HEREDOC\nline one\nline two\nHEREDOC\n", "session_id": "golden-corpus"}
+{"cmd": "cat <<-IND\nindented\nIND\n", "session_id": "golden-corpus"}
+{"cmd": "echo \"$(date -u +%Y)\"", "session_id": "golden-corpus"}
+{"cmd": "echo \"backtick: $(echo nested)\"", "session_id": "golden-corpus"}
+{"cmd": "ls -la 2>&1", "session_id": "golden-corpus"}
+{"cmd": "tee /tmp/out.log > /dev/null", "session_id": "golden-corpus"}
+{"cmd": "diff <(echo a) <(echo b)", "session_id": "golden-corpus"}
+{"cmd": "ls /etc/{passwd,hosts}", "session_id": "golden-corpus"}
+{"cmd": "echo {1..5}", "session_id": "golden-corpus"}
+{"cmd": "for i in 1 2 3", "session_id": "golden-corpus"}
+{"cmd": "echo $i", "session_id": "golden-corpus"}
+{"cmd": "for i in 1 2 3", "session_id": "golden-corpus"}
+{"cmd": "echo $i", "session_id": "golden-corpus"}
+{"cmd": "for i in 1 2 3", "session_id": "golden-corpus"}
+{"cmd": "echo $i", "session_id": "golden-corpus"}
+{"cmd": "read line", "session_id": "golden-corpus"}
+{"cmd": "echo \"$line\"", "session_id": "golden-corpus"}
+{"cmd": "read line", "session_id": "golden-corpus"}
+{"cmd": "_t", "session_id": "golden-corpus"}
+{"cmd": "[[ -e /etc/passwd ]]", "session_id": "golden-corpus"}
+{"cmd": "echo present", "session_id": "golden-corpus"}
+{"cmd": "test -d /tmp", "session_id": "golden-corpus"}
+{"cmd": "ls -la", "session_id": "golden-corpus"}
+{"cmd": "echo line1", "session_id": "golden-corpus"}
+{"cmd": "echo line2", "session_id": "golden-corpus"}
+{"cmd": "sleep 0.01", "session_id": "golden-corpus"}
+{"cmd": "date -u", "session_id": "golden-corpus"}
+{"cmd": "uname -a", "session_id": "golden-corpus"}
+{"cmd": "df -h /", "session_id": "golden-corpus"}
+{"cmd": "free -m 2> /dev/null", "session_id": "golden-corpus"}
+{"cmd": "which bash", "session_id": "golden-corpus"}
+{"cmd": "type echo", "session_id": "golden-corpus"}
+{"cmd": "alias ll=\"ls -la\"", "session_id": "golden-corpus"}
+{"cmd": "unalias ll 2> /dev/null", "session_id": "golden-corpus"}
+{"cmd": "export _GOLDEN=test", "session_id": "golden-corpus"}
+{"cmd": "unset _GOLDEN", "session_id": "golden-corpus"}
+{"cmd": "echo done", "session_id": "golden-corpus"}

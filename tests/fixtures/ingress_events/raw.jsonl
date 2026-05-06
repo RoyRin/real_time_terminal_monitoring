@@ -1,0 +1,75 @@
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"git status"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"git diff --stat HEAD~1"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ls -la /tmp"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"hello world\""}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"embedded \\\"quotes\\\" test\""}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo 'single $vars unexpanded'"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"printf \"tab\\there\\n\""}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"cat /etc/passwd"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"cat /etc/passwd"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"head -3"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ps aux"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"grep -i \"python\""}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"head -5"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"find /tmp -name \"*.txt\" -mtime -1"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"grep -r \"TODO\" /opt/rtt 2> /dev/null"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"head"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"curl -s http://example.com/api?x=1\\&y=2 > /dev/null"}
+{"ts":"2026-05-05T14:45:10Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"docker ps -a"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"docker run --rm alpine echo hi"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"python3 -c \"print(sum([1,2,3]))\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"python3 -c \"import sys; print(sys.version)\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"unicode: café — naïve — 日本語 — 🚀\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"sed -i \"s/foo/bar/g\" /tmp/dummy.txt 2> /dev/null"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"awk -F: '{print $1}' /etc/passwd"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"head -3"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ls /tmp"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"pwd"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo a"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo b"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"true"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"false"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo $?"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"test -f /etc/passwd"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo yes"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo $((1 + 2 * 3))"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"${HOME}/path\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"read -r -p \"\" var <<< \"answer\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"$var\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"cat <<HEREDOC\nline one\nline two\nHEREDOC\n"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"cat <<-IND\nindented\nIND\n"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"$(date -u +%Y)\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"backtick: $(echo nested)\""}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ls -la 2>&1"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"tee /tmp/out.log > /dev/null"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"diff <(echo a) <(echo b)"}
+{"ts":"2026-05-05T14:45:11Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ls /etc/{passwd,hosts}"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo {1..5}"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"for i in 1 2 3"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo $i"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"for i in 1 2 3"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo $i"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"for i in 1 2 3"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo $i"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"read line"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo \"$line\""}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"read line"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"_t"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"[[ -e /etc/passwd ]]"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo present"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"test -d /tmp"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"ls -la"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo line1"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo line2"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"sleep 0.01"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"date -u"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"uname -a"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"df -h /"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"free -m 2> /dev/null"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"which bash"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"type echo"}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"alias ll=\"ls -la\""}
+{"ts":"2026-05-05T14:45:12Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"unalias ll 2> /dev/null"}
+{"ts":"2026-05-05T14:45:13Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"export _GOLDEN=test"}
+{"ts":"2026-05-05T14:45:13Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"unset _GOLDEN"}
+{"ts":"2026-05-05T14:45:13Z","session_id":"golden-corpus","tty":"not a tty","user":"root","cwd":"/","cmd":"echo done"}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rtt.local/schemas/diff_event.json",
+  "title": "RTT diff event (diffs.jsonl line)",
+  "description": "Single line emitted by the hook's PROMPT_COMMAND post-exec when a tracked edit completes.",
+  "type": "object",
+  "required": ["ts", "session_id", "user", "cwd", "cmd", "file_path", "diff_lines_added", "diff_lines_removed", "diff_text"],
+  "properties": {
+    "ts": { "type": "string" },
+    "session_id": { "type": "string" },
+    "user": { "type": "string" },
+    "cwd": { "type": "string" },
+    "cmd": { "type": "string" },
+    "file_path": { "type": "string" },
+    "diff_lines_added": { "type": "integer", "minimum": 0 },
+    "diff_lines_removed": { "type": "integer", "minimum": 0 },
+    "diff_text": { "type": "string" },
+    "diff_summary": { "type": ["string", "null"] }
+  },
+  "additionalProperties": true
+}
