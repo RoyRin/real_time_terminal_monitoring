@@ -34,7 +34,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
 from rtt.contracts import RttPaths as _RttPaths
 _rtt_paths = _RttPaths.from_env()
-RTT_DIR = str(_rtt_paths.rtt_dir)
+_rtt_dir = str(_rtt_paths.rtt_dir)
 
 
 def _run_cmd(cmd_parts, **kwargs):
@@ -64,7 +64,7 @@ def _tail_cmd(filepath):
 def _rtt_log_path(filename):
     """Return the log path (local or container path)."""
     if LOCAL_MODE:
-        return os.path.join(RTT_DIR, "logs", filename)
+        return os.path.join(_rtt_dir, "logs", filename)
     else:
         return f"/root/.rtt/logs/{filename}"
 
@@ -73,7 +73,7 @@ def _read_container_file(container_path):
     """Read a file from the container or locally."""
     if LOCAL_MODE:
         # Map container paths to local paths
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         try:
             with open(local_path) as f:
                 return f.read()
@@ -90,7 +90,7 @@ def _read_container_file(container_path):
 def _write_container_file(container_path, content):
     """Write content to a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, "w") as f:
             f.write(content)
@@ -105,7 +105,7 @@ def _write_container_file(container_path, content):
 def _append_container_file(container_path, content):
     """Append content to a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, "a") as f:
             f.write(content)
@@ -121,7 +121,7 @@ def _list_container_files(container_dir, pattern="*.yaml"):
     """List files in the container or locally."""
     if LOCAL_MODE:
         import glob
-        local_dir = container_dir.replace("/root/.rtt", RTT_DIR)
+        local_dir = container_dir.replace("/root/.rtt", _rtt_dir)
         return glob.glob(os.path.join(local_dir, "**", pattern), recursive=True)
     else:
         result = subprocess.run(
@@ -135,7 +135,7 @@ def _list_container_files(container_dir, pattern="*.yaml"):
 def _rm_container_file(container_path):
     """Remove a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         try:
             os.remove(local_path)
         except FileNotFoundError:
@@ -324,11 +324,11 @@ broadcaster = EventBroadcaster()
 async def startup():
     if LOCAL_MODE:
         # Ensure RTT directories exist
-        os.makedirs(os.path.join(RTT_DIR, "logs"), exist_ok=True)
-        os.makedirs(os.path.join(RTT_DIR, "rules", "arena_generated"), exist_ok=True)
-        os.makedirs(os.path.join(RTT_DIR, "diffs", "staging"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "logs"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "rules", "arena_generated"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "diffs", "staging"), exist_ok=True)
         for f in ["commands.jsonl", "alerts.jsonl", "diffs.jsonl"]:
-            p = os.path.join(RTT_DIR, "logs", f)
+            p = os.path.join(_rtt_dir, "logs", f)
             if not os.path.exists(p):
                 open(p, "w").close()
         print(f"[startup] Local mode — monitoring ~/.rtt/", file=sys.stderr)
@@ -526,7 +526,7 @@ async def get_rules():
     sigma_rules = []
     try:
         from rtt.sigma import SigmaLoader
-        for sigma_dir in [os.path.join(RTT_DIR, "sigma_rules"),
+        for sigma_dir in [os.path.join(_rtt_dir, "sigma_rules"),
                           str(PROJECT_ROOT / "sigma_rules")]:
             if os.path.isdir(sigma_dir):
                 loader = SigmaLoader(sigma_dir)

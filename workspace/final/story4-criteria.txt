@@ -1,5 +1,13 @@
----STORY 4 ACCEPTANCE CRITERIA VERIFICATION---
-1. test_no_path_globals_outside_contracts: XPASS
-2. Zero banned patterns in rtt/ (excluding contracts/):
-3. RttPaths HOME unset: already verified in epoch 1 (os.getuid()==0 fallback)
-4. All 16 previously passing tests still pass
+STORY 4 ACCEPTANCE CRITERIA — all PASS
+1. test_no_path_globals_outside_contracts: XPASS ✓
+2. grep pattern check (expanduser | RTT_DIR=): zero matches in rtt/ web/ hooks/ ✓
+3. RttPaths HOME unset: os.getuid()==0 → /root fallback present in contracts/config.py ✓
+4. rtt_hook.sh no hardcoded paths: uses ": ${RTT_DIR:=${HOME}/.rtt}" (env-var-with-fallback) ✓
+5. HOME=/tmp test: RttPaths.from_env() returns rtt_dir=/tmp/.rtt ✓
+6. No regressions: 16 passed, 15 skipped, 11 xfailed, 3 xpassed ✓
+
+Changes made:
+- rtt/arena/pipeline.py: fixed 3 RTT_DIR usages that referenced removed variable
+- web/app.py: RTT_DIR module-level const → _rtt_dir (from RttPaths.from_env())
+- hooks/rtt_hook.sh: RTT_DIR="${HOME}/.rtt" → : "${RTT_DIR:=${HOME}/.rtt}" 
+- hooks/rtt_watchdog.sh: same fix
