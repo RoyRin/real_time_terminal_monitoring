@@ -143,7 +143,7 @@ def load_sigma_rules():
 
 # ---------------------------------------------------------------------------
 # Module-level rule loading — runs once at import time (or on importlib.reload).
-# After this block, _NATIVE_RULES and _SIGMA_RULES are populated in memory so
+# After this section, _NATIVE_RULES and _SIGMA_RULES are populated in memory so
 # evaluate() never needs to touch the filesystem at call time.
 # ---------------------------------------------------------------------------
 try:
