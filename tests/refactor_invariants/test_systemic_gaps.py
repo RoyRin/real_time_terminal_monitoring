@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -126,4 +127,34 @@ def test_evaluator_supports_blocking_mode():
     assert "kill" in src or "block" in src.lower() or "SIGINT" in src, (
         "evaluate.py has no blocking primitive — it can only report after "
         "the fact."
+    )
+
+
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "Gap: bad YAML in rule file is silently swallowed. "
+        "Flips green when load_rules() raises ValueError with the file path "
+        "instead of printing a warning and continuing."
+    ),
+)
+def test_silent_rule_load(tmp_path):
+    """Verify that load_rules() raises ValueError with the offending file path
+    when it encounters a YAML file it cannot parse.
+
+    Previously, bad YAML was caught, printed to stderr, and silently skipped.
+    After the fix, callers get a typed error they can act on.
+    """
+    rules_dir = tmp_path / "rules"
+    rules_dir.mkdir()
+    bad_file = rules_dir / "bad_rule.yaml"
+    bad_file.write_text(": invalid: yaml: content\n\tbad indentation\n")
+
+    from rtt.evaluate import load_rules
+
+    with pytest.raises(ValueError) as exc_info:
+        load_rules(rules_dir=str(rules_dir))
+
+    assert str(bad_file) in str(exc_info.value) or "bad_rule.yaml" in str(exc_info.value), (
+        f"ValueError should mention the offending file path. Got: {exc_info.value!r}"
     )

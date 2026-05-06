@@ -14,6 +14,7 @@ Exit codes:
 """
 
 import json
+import logging
 import os
 import re
 import sys
@@ -23,6 +24,8 @@ from datetime import datetime
 import yaml
 
 from rtt.contracts.config import RttPaths as _RttPaths
+from rtt.contracts import Alert, CommandEvent
+
 _paths = _RttPaths.from_env()
 
 # Also check for sigma_rules in the project directory
@@ -34,18 +37,30 @@ PROJECT_SIGMA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..
 _NATIVE_RULES: list = []
 _SIGMA_RULES: list = []
 
+# ---------------------------------------------------------------------------
+# Contract enforcement counters
+# ---------------------------------------------------------------------------
+INVALID_INGRESS_EVENTS_REJECTED: int = 0
+INVALID_ALERTS_REJECTED: int = 0
 
-def load_rules():
-    """Load all YAML rule files from the rules directory."""
+
+def load_rules(rules_dir=None):
+    """Load all YAML rule files from the rules directory.
+
+    Raises ValueError with the offending file path if a YAML file cannot be
+    parsed, so callers know which file triggered the error.
+    """
+    if rules_dir is None:
+        rules_dir = str(_paths.rules_dir)
     rules = []
-    for path in globmod.glob(os.path.join(str(_paths.rules_dir), "**", "*.yaml"), recursive=True):
+    for path in globmod.glob(os.path.join(rules_dir, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
                 data = yaml.safe_load(f)
                 if isinstance(data, list):
                     rules.extend(data)
         except Exception as e:
-            print(f"[rtt] warning: failed to load {path}: {e}", file=sys.stderr)
+            raise ValueError(f"[rtt] Failed to load rule file {path}: {e}") from e
     return rules
 
 
@@ -66,6 +81,39 @@ def get_recent_commands(session_id, window):
                         commands.append(entry.get("cmd", ""))
                 except json.JSONDecodeError:
                     continue
+    except IOError:
+        return []
+    return commands[-window:]
+
+
+def get_recent_commands_validated(session_id, window):
+    """Get the last N commands for a given session, validating each line as a CommandEvent.
+
+    Lines that fail CommandEvent validation are skipped and the global
+    INVALID_INGRESS_EVENTS_REJECTED counter is incremented.
+    """
+    global INVALID_INGRESS_EVENTS_REJECTED
+    if not os.path.exists(str(_paths.commands_log)):
+        return []
+    commands = []
+    try:
+        with open(str(_paths.commands_log)) as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    parsed = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                try:
+                    CommandEvent.model_validate(parsed)
+                except Exception as e:
+                    INVALID_INGRESS_EVENTS_REJECTED += 1
+                    logging.warning(f"[rtt] Invalid ingress event rejected: {e}")
+                    continue
+                if parsed.get("session_id") == session_id:
+                    commands.append(parsed.get("cmd", ""))
     except IOError:
         return []
     return commands[-window:]
@@ -178,11 +226,22 @@ def evaluate(command, session_id=None):
 
 
 def log_alerts(alerts):
-    """Append alerts to the alerts log."""
+    """Append alerts to the alerts log, validating each alert before writing.
+
+    Alerts that fail Alert.model_validate are skipped and the global
+    INVALID_ALERTS_REJECTED counter is incremented.
+    """
+    global INVALID_ALERTS_REJECTED
     _paths.logs_dir.mkdir(parents=True, exist_ok=True)
     try:
         with open(str(_paths.alerts_log), "a") as f:
             for alert in alerts:
+                try:
+                    Alert.model_validate(alert)
+                except Exception as e:
+                    INVALID_ALERTS_REJECTED += 1
+                    logging.warning(f"[rtt] Invalid alert rejected: {e}")
+                    continue
                 f.write(json.dumps(alert) + "\n")
     except IOError as e:
         print(f"[rtt] warning: failed to write alerts: {e}", file=sys.stderr)

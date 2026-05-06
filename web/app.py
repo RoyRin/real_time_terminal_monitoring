@@ -32,7 +32,8 @@ app = FastAPI(title="RTT Web Dashboard")
 CONTAINER_NAME = "rtt-sandbox"
 STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
-from rtt.contracts import RttPaths as _RttPaths
+from rtt.contracts import RttPaths as _RttPaths, DiffEvent, Verdict
+from pydantic import ValidationError
 _rtt_paths = _RttPaths.from_env()
 _rtt_dir = str(_rtt_paths.rtt_dir)
 
@@ -1118,11 +1119,19 @@ async def eval_diff_sync(request: Request):
 
     Called by the bash hook (via curl) when a user tries to execute
     a file that was recently edited. Returns the LLM assessment.
+
+    The POST body must be a valid DiffEvent. Malformed input returns 422.
     """
-    body = await request.json()
-    diff_text = body.get("diff_text", "")
-    file_path = body.get("file_path", "unknown")
-    cmd = body.get("cmd", "unknown")
+    raw_body = await request.json()
+    try:
+        diff_event = DiffEvent.model_validate(raw_body)
+    except ValidationError as e:
+        return JSONResponse({"error": str(e)}, status_code=422)
+
+    body = raw_body
+    diff_text = diff_event.diff_text
+    file_path = diff_event.file_path
+    cmd = diff_event.cmd
     recent_cmds = body.get("recent_commands", "")
 
     if not diff_text:
