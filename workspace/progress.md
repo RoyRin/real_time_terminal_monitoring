@@ -441,3 +441,30 @@ Story 5 (Contract enforcement at cross-component boundaries) passed. 4th xfail f
 ### Dead Ends
 None
 ---
+
+---
+## Epoch 2 - 2026-05-06
+
+### Summary
+Story 5 complete: contract enforcement at cross-component boundaries. sigma.py canonical timestamp fixed, INVALID counters added, load_rules() raises typed error, test_alert_enforcement.py (5 new tests). Bonus: test_silent_rule_load also flipped to XPASS.
+
+### Story: 5 - Contract enforcement at cross-component boundaries
+- **Result**: PASSED
+- **Approach**: Fix sigma.py timestamp, add INVALID_INGRESS_EVENTS_REJECTED/INVALID_ALERTS_REJECTED counters, raise ValueError with file path in load_rules(), create tests/contracts/test_alert_enforcement.py
+- **Artifacts**: rtt/sigma.py, rtt/evaluate.py, tests/contracts/test_alert_enforcement.py
+
+### Metrics
+- Stories: 5/9 complete
+- Tests: 21 passed, 15 skipped, 11 xfailed, 4 xpassed (was 16p/15s/11x/3xp)
+- Target XFAILs flipped total: 4 (test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load)
+- Remaining target: test_evaluator_diff_dead_method_removed (Story 6)
+
+### Learnings
+- test_all_alert_timestamps_canonical was a lucky XPASS (Story 3); Story 5 fixed root cause in sigma.py
+- test_silent_rule_load flipped as bonus — load_rules() ValueError fix satisfies it
+- 33 magic string matches remain (sigma.py severity dict + contracts/models.py enum values) — Story 6 cleanup
+- 7 prompt copies of "You are a security analyst" remain — Story 6 must consolidate to 1
+
+### Dead Ends
+(none)
+---
