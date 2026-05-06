@@ -6,14 +6,15 @@
   "stories_passed": [
     1,
     2,
-    3
+    3,
+    4
   ],
   "epochs_active": [
     1,
     2
   ],
-  "metric_trajectory": "Tests: 13 passed pre-fix (ep1) \u2192 16 passed + 2 xpassed (ep2). Stories 1+2 in ep1, story 3 in ep2. 2 of 4 target xfails already flipped (test_evaluate_does_no_io, test_all_alert_timestamps_canonical).",
-  "peak": "16 passed, 12 xfailed, 2 xpassed at epoch 2",
+  "metric_trajectory": "Tests: 13 passed pre-fix (ep1) \u2192 16 passed + 3 xpassed (ep2). Stories 1+2 in ep1, story 3+4 in ep2. 3 of 4 target xfails flipped (test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts).",
+  "peak": "16 passed, 15 skipped, 11 xfailed, 3 xpassed at epoch 2",
   "stories": [
     {
       "id": 1,
