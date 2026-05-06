@@ -328,7 +328,7 @@ def apply_refinements(refinements):
 def _add_exclusion_to_rule(rule_id, exclude_pattern):
     """Add exclude_pattern to a rule in the YAML files."""
     import glob
-    rules_dir = os.path.join(RTT_DIR, "rules")
+    rules_dir = str(_paths.rules_dir)
     for path in glob.glob(os.path.join(rules_dir, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
@@ -355,7 +355,7 @@ def _add_exclusion_to_rule(rule_id, exclude_pattern):
 def _update_rule_pattern(rule_id, new_pattern):
     """Update a rule's pattern in the YAML files."""
     import glob
-    rules_dir = os.path.join(RTT_DIR, "rules")
+    rules_dir = str(_paths.rules_dir)
     for path in glob.glob(os.path.join(rules_dir, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
@@ -430,7 +430,7 @@ Respond as a structured markdown report."""
 
 def run_pipeline(args):
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = os.path.join(RTT_DIR, "pipeline", f"run_{ts}")
+    run_dir = str(_rtt_base / "pipeline" / f"run_{ts}")
     os.makedirs(run_dir, exist_ok=True)
 
     if args.goals == "all":
