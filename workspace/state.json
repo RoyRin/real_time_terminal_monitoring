@@ -1,7 +1,7 @@
 {
-  "epoch": 2,
+  "epoch": 3,
   "status": "completed",
-  "goal": "RTT Foundation \u2014 Contracts, Pure Evaluator, RttPaths, Dead Code Removed",
+  "goal": "RTT Foundation — Contracts, Pure Evaluator, RttPaths, Dead Code Removed",
   "active_prd": "prd-001",
   "prds": {
     "prd-001": {
@@ -17,7 +17,7 @@
         1,
         3
       ],
-      "metric_trajectory": "Tests: 13 passed pre-fix \u2192 16 passed + 3 xpassed (ep1-2) \u2192 21 passed + 4 xpassed (ep3). Stories 1-5 done. 4 xfails flipped: test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load. Remaining: test_evaluator_diff_dead_method_removed (Story 6).",
+      "metric_trajectory": "Tests: 13 passed pre-fix -> 16 passed + 3 xpassed (ep1-2) -> 21 passed + 4 xpassed (ep3). Stories 1-5 done. 4 xfails flipped: test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load. Remaining: test_evaluator_diff_dead_method_removed (Story 6).",
       "peak": "21 passed, 15 skipped, 11 xfailed, 4 xpassed at epoch 3"
     },
     "prd-002": {
@@ -71,7 +71,7 @@
       "action": "continued",
       "story": 5,
       "result": "passed",
-      "notes": "Contract enforcement: INVALID_INGRESS_EVENTS_REJECTED + INVALID_ALERTS_REJECTED counters, CommandEvent validation at ingress, Alert validation at write, bad YAML raises ValueError with file path, DiffEvent validation at /api/eval-diff. Created tests/contracts/test_alert_enforcement.py (5 tests). Added test_silent_rule_load to test_systemic_gaps.py \u2014 flipped XPASS. Final: 21 passed, 4 xpassed."
+      "notes": "Contract enforcement: INVALID_INGRESS_EVENTS_REJECTED + INVALID_ALERTS_REJECTED counters, CommandEvent validation at ingress, Alert validation at write, bad YAML raises ValueError with file path, DiffEvent validation at /api/eval-diff. Created tests/contracts/test_alert_enforcement.py (5 tests). Added test_silent_rule_load to test_systemic_gaps.py — flipped XPASS. Final: 21 passed, 4 xpassed."
     }
   ],
   "learnings": [
@@ -97,7 +97,7 @@
       "Delete web/app.py:_evaluate_diff (lines ~207-311). grep -rn '_evaluate_diff' web/ rtt/ must return zero after deletion.",
       "Consolidate 3 LLM prompt copies to rtt/diff/prompts.py. After: grep 'You are a security analyst' rtt/ web/ --include='*.py' must return exactly 1 match.",
       "LOCAL_MODE flag: grep for live references in scripts, CI, dashboard UI before deleting or commenting.",
-      "Story 6 depends on stories 2,3,4,5 \u2014 all done. Can proceed."
+      "Story 6 depends on stories 2,3,4,5 — all done. Can proceed."
     ]
   }
 }
