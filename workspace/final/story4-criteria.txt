@@ -1,0 +1,5 @@
+---STORY 4 ACCEPTANCE CRITERIA VERIFICATION---
+1. test_no_path_globals_outside_contracts: XPASS
+2. Zero banned patterns in rtt/ (excluding contracts/):
+3. RttPaths HOME unset: already verified in epoch 1 (os.getuid()==0 fallback)
+4. All 16 previously passing tests still pass

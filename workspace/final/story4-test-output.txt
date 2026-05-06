@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini
+collecting ... collected 1 item
+
+tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts XPASS [100%]
+
+=================================== XPASSES ====================================
+=========================== short test summary info ============================
+XPASS tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts - TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers.
+============================== 1 xpassed in 0.02s ==============================
