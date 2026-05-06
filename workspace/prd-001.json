@@ -80,7 +80,7 @@
       "depends_on": [
         2
       ],
-      "passes": false,
+      "passes": true,
       "expected_impact": {
         "priority": "P0",
         "description": "Flips xfail test_no_path_globals_outside_contracts to xpass"

@@ -361,3 +361,29 @@ Created `rtt/core/evaluator.py` (pure function, no I/O) and made `rtt/evaluate.p
 ### Dead Ends
 - None this epoch
 ---
+
+---
+## Epoch 1 (current run) - 2026-05-06
+
+### Summary
+RECOVER + Story 4: Verified Stories 1-3 already complete (from prior sessions). Completed Story 4: centralized all path globals via RttPaths. 3 of 4 target xfails now XPASS.
+
+### Story: 4 — Paths centralized — RttPaths everywhere in rtt/
+- **Result**: PASSED
+- **Approach**: Replaced module-level `RTT_DIR = os.path.expanduser("~/.rtt")`, `RULES_DIR =`, `LOGS_DIR =` constants in 9 rtt/ files with `from rtt.contracts.config import RttPaths as _RttPaths; _paths = _RttPaths.from_env()`. All function calls updated to use `_paths.rules_dir`, `_paths.logs_dir`, etc.
+- **Files changed**: rtt/evaluate.py, rtt/diff/eval.py, rtt/cli/search.py, rtt/cli/summarize_diffs.py, rtt/cli/behavior.py, rtt/cli/analyze.py, rtt/cli/dataset.py, rtt/arena/pipeline.py, rtt/arena/arena.py
+- **Commit**: 0f56958
+
+### Metrics
+- Stories: 4/9 complete
+- Tests: 16 passed, 15 skipped, 11 xfailed, 3 xpassed
+- Target xfails flipped total: 3 (test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts)
+- Remaining target xfail: 1 (test_evaluator_diff_dead_method_removed)
+
+### Learnings
+- importlib.reload() re-executes _paths = RttPaths.from_env(), so env-var-based hermetic tests still work after the migration
+- Use `_rtt_base = _paths.logs_dir.parent` for non-standard subdirs (dataset, diffs) not directly in RttPaths
+
+### Dead Ends
+- None this epoch
+---
