@@ -1,0 +1,174 @@
+{
+  "id": "prd-001",
+  "title": "Conservative Sequential — Contracts, Pure Evaluator, RttPaths, Enforcement, Dead Code",
+  "approach": "Implement each success criterion as a separate story in dependency order. Low risk — each story is independently verifiable. Suitable for this codebase where correctness beats speed.",
+  "status": "active",
+  "stories_passed": [],
+  "epochs_active": [1, null],
+  "metric_trajectory": "",
+  "peak": "",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Fix golden test + capture pre-refactor snapshot",
+      "description": "Regenerate the golden differential fixture (test_golden_matches) which is failing due to non-deterministic sigma rule load ordering. Capture pre-refactor benchmark snapshot.",
+      "depends_on": [],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Establishes clean baseline before any refactor changes"
+      },
+      "acceptance_criteria": [
+        "python3 -m pytest tests/refactor_invariants/test_refactor_differential.py::test_golden_matches passes",
+        "tests/fixtures/golden_output/evaluator_alerts.jsonl exists and is deterministic",
+        "workspace/verification-evidence/context/pre-refactor-snapshots/ contains baseline snapshots"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Contracts package — rtt/contracts/ with all typed models",
+      "description": "Create rtt/contracts/ package exporting Event, CommandEvent, DiffEvent, Verdict, Severity, VerdictDecision, RuleSource, Alert, Rule, SequenceRule, ExcludePattern, RuleSet, SinkRecord, RttPaths. All models use Pydantic v2 with ConfigDict(extra='forbid', frozen=True) and schema_version=1.",
+      "depends_on": [1],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Foundational typed boundary enabling all other stories"
+      },
+      "acceptance_criteria": [
+        "python -c 'from rtt.contracts import Event, CommandEvent, DiffEvent, Verdict, Severity, VerdictDecision, RuleSource, Alert, Rule, SequenceRule, ExcludePattern, RuleSet, SinkRecord, RttPaths' exits 0",
+        "pytest tests/contracts/ exits 0",
+        "All models have model_config = ConfigDict(extra='forbid', frozen=True)",
+        "All models have schema_version: int = 1",
+        "Severity, RuleSource, VerdictDecision are enum.Enum subclasses",
+        "Alert.model_validate(json.loads(alert.model_dump_json())) == alert (round-trip)",
+        "grep -rE '\"(critical|high|medium|low)\"|\"(native|sigma|sequence|llm)\"' rtt/ web/ hooks/ --include='*.py' --include='*.sh' returns zero matches"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pure evaluator — rtt/core/evaluator.py",
+      "description": "Extract evaluate() as a pure function: evaluate(event: Event, history: Sequence[Event], rules: RuleSet) -> list[Alert]. No I/O, no filesystem reads, no network, no os.environ reads, no time.time(). Keep compatibility shim in rtt/evaluate.py.",
+      "depends_on": [2],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Flips xfail test_evaluate_does_no_io to xpass"
+      },
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/test_evaluator_no_io.py passes (xfail flips to xpass)",
+        "rtt/core/evaluator.py exists with evaluate(event, history, rules) -> list[Alert]",
+        "rtt/evaluate.py retains compatibility shim that loads rules and calls core",
+        "arena/pipeline.py and cli/benchmark.py and cli/dataset.py work without modification",
+        "pytest tests/l0_evaluator/ all pass (no regressions)"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Paths centralized — RttPaths everywhere",
+      "description": "Remove all module-level RTT_DIR = os.path.expanduser('~/.rtt') outside rtt/contracts/config.py. Wire all 6+ sites to use RttPaths. Add container_path() helper. Handle HOME unset. Hook must not have hardcoded paths.",
+      "depends_on": [2],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Flips xfail test_no_path_globals_outside_contracts to xpass"
+      },
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/test_no_module_level_rtt_dir.py passes (xfail flips to xpass)",
+        "grep -rn 'expanduser.*\\.rtt|^RTT_DIR\\s*=' rtt/ web/ hooks/ | grep -v 'rtt/contracts/' returns zero matches",
+        "RttPaths handles HOME unset (falls back to /root if root, else raises)",
+        "rtt_hook.sh has no hardcoded paths",
+        "HOME=/tmp test: all paths under /tmp/.rtt/"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Contract enforcement at cross-component boundaries",
+      "description": "Enforce contracts at: (1) ingress hook→evaluator with CommandEvent.model_validate, (2) diff→DiffEval with DiffEvent validation, (3) rule load with RuleSet.model_validate raising on bad YAML, (4) alert write with Alert.model_validate, (5) sigma alerts using Alert.model_dump().",
+      "depends_on": [2, 3],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Flips xfail test_all_alert_timestamps_canonical and test_systemic_gaps::test_silent_rule_load to xpass"
+      },
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/test_alert_timestamp_canonical.py passes (xfail flips to xpass)",
+        "pytest tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load passes if it exists (xfail flips)",
+        "Malformed CommandEvent at ingress: skipped, INVALID_INGRESS_EVENTS_REJECTED incremented, warning logged",
+        "Bad YAML rule: raises typed error with file path, not silently empty",
+        "Sigma alerts: no double-suffix timestamp (no ...+00:00Z)",
+        "tests/contracts/test_alert_enforcement.py passes"
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Dead code removal + duplicate prompts consolidation",
+      "description": "Delete web/app.py:_evaluate_diff (lines 207-311). Consolidate 3 copies of diff-eval system prompt to rtt/diff/prompts.py. Evaluate and handle LOCAL_MODE flag. All deletions must have documented grep evidence.",
+      "depends_on": [2, 3, 4, 5],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P1",
+        "description": "Flips xfail test_evaluator_diff_dead_method_removed to xpass"
+      },
+      "acceptance_criteria": [
+        "grep -rn '_evaluate_diff' web/ rtt/ returns zero matches",
+        "grep -rn 'You are a security analyst' rtt/ web/ --include='*.py' returns exactly one match",
+        "LOCAL_MODE deleted or has comment explaining purpose",
+        "workspace/verification-evidence/context/dead-code-search.txt documents all grep searches",
+        "All existing tests still pass after deletions"
+      ]
+    },
+    {
+      "id": 7,
+      "title": "CLAUDE.md documentation",
+      "description": "Write rtt/contracts/CLAUDE.md (conventions, versioning, extra=forbid rationale), rtt/core/CLAUDE.md (pure-function contract), and update root CLAUDE.md with Contracts and Service decomposition sections.",
+      "depends_on": [2, 3, 4],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P2",
+        "description": "Documents architecture for future maintainers"
+      },
+      "acceptance_criteria": [
+        "rtt/contracts/CLAUDE.md exists, cites userResourceId drift precedent, documents extra=forbid and frozen=True rationale",
+        "rtt/core/CLAUDE.md exists, cites 'don't mock the subject' principle",
+        "Root CLAUDE.md has Contracts section and Service decomposition section",
+        "No placeholders or TODOs in any CLAUDE.md"
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Full test baseline preserved + xfail flips verified",
+      "description": "Run make test-baseline. Verify exactly 4 xfails flipped to xpass. No previously-passing test fails. Update tests/baseline.json.",
+      "depends_on": [3, 4, 5, 6],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Proves no regressions and the 4 targeted xfails all flipped"
+      },
+      "acceptance_criteria": [
+        "make test exits 0",
+        "make test-baseline exits 0",
+        "Exactly these 4 xfails flipped: test_evaluate_does_no_io, test_no_path_globals_outside_contracts, test_all_alert_timestamps_canonical, test_evaluator_diff_dead_method_removed (or test_silent_rule_load)",
+        "No previously-passing test now fails",
+        "tests/baseline.json updated to reflect the new state"
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Hands-on verification (V1 main flow + V2 benchmark)",
+      "description": "Capture V1 main flow evidence (7 artifacts) and V2 benchmark evidence (4 artifacts). Run rtt-benchmark and verify pass/fail counts match pre-refactor. V3 webapp verification (Playwright fallback if agent-browser unavailable).",
+      "depends_on": [3, 4, 5, 6, 7, 8],
+      "passes": false,
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required proof for PR — no verification evidence = PR rejected"
+      },
+      "acceptance_criteria": [
+        "workspace/verification-evidence/v2-benchmark/pre_refactor_output.json exists (captured before changes)",
+        "workspace/verification-evidence/v2-benchmark/output.json exists (post-refactor)",
+        "rtt-benchmark --json exits 0 with same pass/fail counts",
+        "workspace/verification-evidence/context/ has all 11 required files",
+        "workspace/verification-evidence/v1-main-flow/ has 7 required files (or documented why skipped in CI)"
+      ]
+    }
+  ]
+}

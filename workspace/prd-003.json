@@ -1,0 +1,47 @@
+{
+  "id": "prd-003",
+  "title": "Alternative Minimal — Only the 4 xfail-flips + minimal contracts spine",
+  "approach": "Focus only on making the 4 target xfails flip to xpass. Create the minimum contracts needed to satisfy the specific test assertions. Defer docs and verification to later. Highest risk of missing requirements.",
+  "status": "candidate",
+  "stories_passed": [],
+  "epochs_active": [],
+  "metric_trajectory": "",
+  "peak": "",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Fix golden + pre-refactor snapshot",
+      "description": "Same as PRD-001 story 1.",
+      "depends_on": [],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "Clean baseline"},
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/test_refactor_differential.py::test_golden_matches passes"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Minimal contracts spine + xfail flips",
+      "description": "Create just enough of rtt/contracts/ to flip the 4 target xfails. Write RttPaths and Alert with proper serialization. Extract pure evaluator. Wire at boundaries.",
+      "depends_on": [1],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "All 4 xfails flip"},
+      "acceptance_criteria": [
+        "All 4 target xfails flip to xpass",
+        "No regressions in existing passing tests"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Full contracts completeness + docs + dead code",
+      "description": "Fill in all missing contracts exports, dead code removal, CLAUDE.md docs, verification artifacts.",
+      "depends_on": [2],
+      "passes": false,
+      "expected_impact": {"priority": "P1", "description": "PR-ready"},
+      "acceptance_criteria": [
+        "All 8 success criteria met",
+        "All verification artifacts exist"
+      ]
+    }
+  ]
+}

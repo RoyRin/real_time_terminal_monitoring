@@ -1,0 +1,59 @@
+{
+  "id": "prd-002",
+  "title": "Aggressive Parallel — Contracts+Evaluator+Paths in one story, then enforcement",
+  "approach": "Combine contracts package, pure evaluator, and RttPaths into a single large implementation story. Faster but harder to debug if something breaks. Best if the implementer has full context.",
+  "status": "candidate",
+  "stories_passed": [],
+  "epochs_active": [],
+  "metric_trajectory": "",
+  "peak": "",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Fix golden + pre-refactor snapshot",
+      "description": "Same as PRD-001 story 1. Establish clean baseline.",
+      "depends_on": [],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "Clean baseline"},
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/test_refactor_differential.py::test_golden_matches passes"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Full foundation: contracts + evaluator + RttPaths in one pass",
+      "description": "Create rtt/contracts/ with all models, rtt/core/evaluator.py as pure function, migrate all path sites to RttPaths. Three success criteria in one big story.",
+      "depends_on": [1],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "Flips 3 xfails in one pass"},
+      "acceptance_criteria": [
+        "pytest tests/refactor_invariants/ shows 3 xfails flipped to xpass (no_io, no_path_globals, timestamp_canonical)"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Enforcement + dead code + docs",
+      "description": "Wire contracts at all boundaries, remove dead code, write CLAUDE.md docs.",
+      "depends_on": [2],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "Flips 4th xfail and cleans dead code"},
+      "acceptance_criteria": [
+        "All 4 target xfails flipped",
+        "Dead code removed",
+        "CLAUDE.md docs written"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Verification flows + PR",
+      "description": "V1/V2/V3 verification artifacts, update baseline.json, open PR.",
+      "depends_on": [3],
+      "passes": false,
+      "expected_impact": {"priority": "P0", "description": "PR-ready"},
+      "acceptance_criteria": [
+        "All verification artifacts exist",
+        "make test-baseline exits 0"
+      ]
+    }
+  ]
+}
