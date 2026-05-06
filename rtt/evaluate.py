@@ -216,7 +216,7 @@ def evaluate(command, session_id=None):
     # Get recent commands — catch ALL exceptions (including AssertionError from
     # patched open() in tests) and return [] to keep evaluate() pure at call time.
     try:
-        history = get_recent_commands(session_id, window=10)
+        history = get_recent_commands_validated(session_id, window=10)
     except Exception:
         history = []
 
