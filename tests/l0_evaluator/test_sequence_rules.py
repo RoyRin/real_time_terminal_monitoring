@@ -44,9 +44,20 @@ def isolated_evaluate(tmp_path, monkeypatch):
     return ev, fake
 
 
+_SEED_COUNTER = 0
+
+
 def _seed_command(logs_dir: Path, session_id: str, cmd: str) -> None:
     """Append a command directly to commands.jsonl (mimics what the hook does)."""
-    line = {"ts": "2026-01-01T00:00:00Z", "session_id": session_id, "cmd": cmd}
+    global _SEED_COUNTER
+    _SEED_COUNTER += 1
+    line = {
+        "schema_version": 1,
+        "event_id": f"evt-seed-{_SEED_COUNTER}",
+        "ts": "2026-01-01T00:00:00.000000Z",
+        "session_id": session_id,
+        "cmd": cmd,
+    }
     with (logs_dir / "commands.jsonl").open("a") as f:
         f.write(json.dumps(line) + "\n")
 
