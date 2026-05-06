@@ -1,0 +1,114 @@
+Dead Code Search — Story 6
+Generated: 2026-05-06
+Branch: dispatch/rtt-foundation-loop
+
+=============================================================
+PRE-DELETION SEARCHES (run against HEAD before any changes)
+=============================================================
+
+$ grep -rn '_evaluate_diff' web/ rtt/ hooks/ tests/ .github/ scripts/ 2>/dev/null
+
+web/app.py:210:    async def _evaluate_diff(self, diff_data):
+tests/l1_ingress/test_dead_code_callsites.py:76:        "Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated "
+tests/l1_ingress/test_dead_code_callsites.py:86:    has_method = "async def _evaluate_diff" in src
+tests/l1_ingress/test_dead_code_callsites.py:92:        "_evaluate_diff exists but its only callsite is commented out. "
+tests/baseline.json:126:        "xfail_reason": "Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated as bypassed at line 188 ('Diff evaluation is handled by /api/eval-diff'). Flips green when the dead method is removed or re-wired."
+tests/CLAUDE.md:131:  — `web/app.py:_evaluate_diff` is dead per the comment at line 188.
+
+
+$ grep -rn 'You are a security analyst' rtt/ web/ --include='*.py'
+
+rtt/diff/eval.py:29:You are a security analyst for a DEFENSIVE terminal monitoring system. \
+rtt/cli/behavior.py:31:You are a security analyst producing a behavioral profile of a terminal user \
+rtt/cli/analyze.py:40:You are a security analyst reviewing terminal command logs from a developer workstation.
+rtt/arena/pipeline.py:414:        system="You are a security analyst reviewing detection rule issues for a DEFENSIVE terminal monitoring system.",
+web/app.py:247:                "You are a security analyst for a DEFENSIVE terminal monitoring system. "
+web/app.py:874:You are a security analyst producing a behavioral profile of a terminal user \
+web/app.py:1106:    "You are a security analyst for a DEFENSIVE terminal monitoring system. "
+
+NOTE: 3 instances matched the diff-eval prompt ("You are a security analyst for a
+DEFENSIVE terminal monitoring system"):
+  - rtt/diff/eval.py:29 (SYSTEM_PROMPT constant)
+  - web/app.py:247      (inside dead _evaluate_diff method)
+  - web/app.py:1106     (DIFF_EVAL_SYSTEM constant used by /api/eval-diff)
+
+The other 4 instances serve different purposes (behavior profiling, log analysis,
+arena rule review) and are NOT duplicates of the diff-eval prompt.
+
+
+$ grep -rn 'LOCAL_MODE' web/ rtt/ hooks/ tests/ scripts/ .github/ 2>/dev/null
+
+web/run_local.sh:34:RTT_LOCAL_MODE=1 python3 web/app.py
+web/app.py:34:LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
+web/app.py:43:    if LOCAL_MODE:
+web/app.py:59:    if LOCAL_MODE:
+web/app.py:67:    if LOCAL_MODE:
+web/app.py:75:    if LOCAL_MODE:
+web/app.py:93:    if LOCAL_MODE:
+web/app.py:108:    if LOCAL_MODE:
+web/app.py:123:    if LOCAL_MODE:
+web/app.py:138:    if LOCAL_MODE:
+web/app.py:326:    if LOCAL_MODE:
+web/app.py:387:    if LOCAL_MODE:
+
+NOTE: LOCAL_MODE has active callers:
+  - web/run_local.sh:34 sets RTT_LOCAL_MODE=1 to enable local mode
+  - web/app.py uses it in 10 helper functions to dispatch between Docker and local I/O
+Decision: add a comment explaining its purpose; do NOT delete it.
+
+=============================================================
+POST-DELETION VERIFICATION (after story 6 changes)
+=============================================================
+
+$ grep -rn '_evaluate_diff' web/ rtt/
+(zero matches — PASS)
+
+
+$ grep -rn 'You are a security analyst' rtt/ web/ --include='*.py'
+
+rtt/diff/prompts.py:4:You are a security analyst for a DEFENSIVE terminal monitoring system. \
+rtt/cli/behavior.py:31:You are a security analyst producing a behavioral profile of a terminal user \
+rtt/cli/analyze.py:40:You are a security analyst reviewing terminal command logs from a developer workstation.
+rtt/arena/pipeline.py:414:        system="You are a security analyst reviewing detection rule issues for a DEFENSIVE terminal monitoring system.",
+web/app.py:768:You are a security analyst producing a behavioral profile of a terminal user \
+
+NOTE: The diff-eval specific prompt ("You are a security analyst for a DEFENSIVE
+terminal monitoring system") now appears in exactly ONE place: rtt/diff/prompts.py:4.
+Both rtt/diff/eval.py and web/app.py now import DIFF_EVAL_SYSTEM_PROMPT from there.
+The other 4 matches are distinct prompts for different tools and were NOT changed.
+
+
+$ grep -rn 'LOCAL_MODE' web/ rtt/ hooks/ tests/ scripts/ .github/ 2>/dev/null
+
+web/run_local.sh:34:RTT_LOCAL_MODE=1 python3 web/app.py
+web/app.py:34:# LOCAL_MODE: set RTT_LOCAL_MODE=1 (see web/run_local.sh) to run the dashboard
+web/app.py:37:LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
+(+ 10 usage sites in web/app.py)
+
+A comment was added at web/app.py:34-36 explaining LOCAL_MODE's purpose.
+
+=============================================================
+CHANGES MADE
+=============================================================
+
+1. web/app.py:
+   - Deleted dead method EventBroadcaster._evaluate_diff (was lines ~210-314)
+   - Removed the companion dead comment ("Diff evaluation is handled by /api/eval-diff")
+   - Replaced inline DIFF_EVAL_SYSTEM constant with import from rtt.diff.prompts
+   - Added explanatory comment before LOCAL_MODE flag
+
+2. rtt/diff/eval.py:
+   - Replaced inline SYSTEM_PROMPT definition with import from rtt.diff.prompts
+
+3. rtt/diff/prompts.py (new file):
+   - Single source of truth for DIFF_EVAL_SYSTEM_PROMPT
+   - Canonical version uses the more detailed guidance from rtt/diff/eval.py
+
+=============================================================
+TEST RESULTS
+=============================================================
+
+python3 -m pytest -q
+21 passed, 15 skipped, 10 xfailed, 5 xpassed in 0.98s
+
+Key result: test_evaluator_diff_dead_method_removed now XPASS (was XFAIL).

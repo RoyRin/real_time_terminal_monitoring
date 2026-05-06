@@ -31,6 +31,9 @@ app = FastAPI(title="RTT Web Dashboard")
 
 CONTAINER_NAME = "rtt-sandbox"
 STATIC_DIR = Path(__file__).parent / "static"
+# LOCAL_MODE: set RTT_LOCAL_MODE=1 (see web/run_local.sh) to run the dashboard
+# against a local ~/.rtt directory instead of a Docker container. Used throughout
+# this module to dispatch subprocess calls and file I/O between the two modes.
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
 from rtt.contracts import RttPaths as _RttPaths, DiffEvent, Verdict
 from pydantic import ValidationError
@@ -188,9 +191,6 @@ class EventBroadcaster:
                     except json.JSONDecodeError:
                         continue
 
-                    # Diff evaluation is handled by /api/eval-diff (called by hook via curl)
-                    # Don't auto-evaluate here to avoid duplicate alerts
-
                     msg = json.dumps({"type": event_type, "data": data})
                     dead = set()
                     for ws in list(self.clients):
@@ -206,112 +206,6 @@ class EventBroadcaster:
             except Exception as e:
                 print(f"[broadcaster] {file_type} tail error: {e}", file=sys.stderr)
                 await asyncio.sleep(2)
-
-    async def _evaluate_diff(self, diff_data):
-        """Background LLM evaluation of a file diff."""
-        try:
-            from rtt.utils.llm_api import anthropic_completion
-
-            diff_text = diff_data.get("diff_text", "")
-            if len(diff_text) > 5000:
-                diff_text = diff_text[:5000] + "\n... [truncated]"
-
-            # Load recent commands for context
-            cmd_content = _read_container_file("/root/.rtt/logs/commands.jsonl")
-            cmd_context = ""
-            if cmd_content:
-                for line in cmd_content.strip().split("\n")[-20:]:
-                    try:
-                        c = json.loads(line)
-                        cmd_context += f"  [{c.get('ts', '?')}] $ {c.get('cmd', '?')}\n"
-                    except json.JSONDecodeError:
-                        pass
-
-            prompt = f"""## File Edit
-
-File: {diff_data.get('file_path', 'unknown')}
-Command: {diff_data.get('cmd', 'unknown')}
-Lines added: {diff_data.get('diff_lines_added', 0)}, removed: {diff_data.get('diff_lines_removed', 0)}
-
-```diff
-{diff_text}
-```
-
-## Recent Command Context
-
-{cmd_context or 'No recent commands.'}
-
-Assess this file change."""
-
-            system = (
-                "You are a security analyst for a DEFENSIVE terminal monitoring system. "
-                "A user just edited a file. Assess whether the change is suspicious.\n\n"
-                "Respond with ONLY a JSON object:\n"
-                '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
-                '"reasoning": "one sentence", "warn": false}\n\n'
-                'Set "warn" to true ONLY for suspicious or malicious changes. '
-                "Most edits are benign — be calibrated."
-            )
-
-            loop = asyncio.get_event_loop()
-            response = await loop.run_in_executor(None, lambda: anthropic_completion(
-                prompt=prompt,
-                model="claude-sonnet-4-5-20250929",
-                max_tokens=512,
-                temperature=0.2,
-                system=system,
-                prefill="{",
-            ))
-
-            result = json.loads(response)
-            flag = result.get("suspiciousness", "benign")
-            summary = result.get("summary", "No summary")
-            summary_text = f"[{flag}] {summary}"
-
-            # Update diffs.jsonl
-            diffs_content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
-            if diffs_content:
-                lines = diffs_content.strip().split("\n")
-                updated_lines = []
-                for line in lines:
-                    try:
-                        entry = json.loads(line)
-                        if (entry.get("ts") == diff_data.get("ts") and
-                                entry.get("file_path") == diff_data.get("file_path") and
-                                entry.get("diff_summary") is None):
-                            entry["diff_summary"] = summary_text
-                        updated_lines.append(json.dumps(entry))
-                    except json.JSONDecodeError:
-                        updated_lines.append(line)
-
-                _write_container_file("/root/.rtt/logs/diffs.jsonl",
-                                     "\n".join(updated_lines) + "\n")
-
-            # Broadcast the summary update to all clients
-            update_msg = json.dumps({
-                "type": "diff_summary",
-                "data": {
-                    "file_path": diff_data.get("file_path"),
-                    "ts": diff_data.get("ts"),
-                    "summary": summary_text,
-                    "suspiciousness": flag,
-                    "warn": result.get("warn", False),
-                    "reasoning": result.get("reasoning", ""),
-                }
-            })
-            dead = set()
-            for ws in list(self.clients):
-                try:
-                    await ws.send_text(update_msg)
-                except Exception:
-                    dead.add(ws)
-            self.clients -= dead
-
-            print(f"[diff-eval] {diff_data.get('file_path', '?')}: [{flag}] {summary}",
-                  file=sys.stderr)
-
-        except Exception as e:
-            print(f"[diff-eval] Error: {e}", file=sys.stderr)
 
 
 broadcaster = EventBroadcaster()
@@ -1102,15 +996,7 @@ Respond with JSON:
 # API — Synchronous diff evaluation (called by bash hook via curl)
 # ---------------------------------------------------------------------------
 
-DIFF_EVAL_SYSTEM = (
-    "You are a security analyst for a DEFENSIVE terminal monitoring system. "
-    "A user just edited a file. Assess whether the change is suspicious.\n\n"
-    "Respond with ONLY a JSON object:\n"
-    '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
-    '"reasoning": "one sentence", "warn": false}\n\n'
-    'Set "warn" to true ONLY for "suspicious" or "malicious" changes. '
-    "Most edits are benign — be calibrated."
-)
+from rtt.diff.prompts import DIFF_EVAL_SYSTEM_PROMPT as DIFF_EVAL_SYSTEM
 
 
 @app.post("/api/eval-diff")

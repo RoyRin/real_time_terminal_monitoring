@@ -20,33 +20,13 @@ from pathlib import Path
 # Add project root to path
 
 from rtt.contracts.config import RttPaths as _RttPaths
+from rtt.diff.prompts import DIFF_EVAL_SYSTEM_PROMPT
 _paths = _RttPaths.from_env()
 COMMANDS_LOG = str(_paths.commands_log)
 DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
-SYSTEM_PROMPT = """\
-You are a security analyst for a DEFENSIVE terminal monitoring system. \
-A user just edited a file. You are given the diff and recent command history.
-
-Assess whether this file change is suspicious. Consider:
-- Is the user adding backdoors, reverse shells, or persistence mechanisms?
-- Are they embedding credentials, API keys, or exfiltration logic?
-- Are they modifying security configs, auth settings, or monitoring scripts?
-- Does the edit make sense given what they've been doing (command context)?
-- Is this a normal development/admin task?
-
-Respond with ONLY a JSON object:
-{
-  "summary": "One sentence describing what the edit did",
-  "suspiciousness": "benign|notable|suspicious|malicious",
-  "reasoning": "One sentence explaining your assessment",
-  "warn": false
-}
-
-Set "warn" to true ONLY for "suspicious" or "malicious" changes. \
-Normal coding, config changes, and admin tasks are "benign". \
-Be calibrated — most edits are benign."""
+SYSTEM_PROMPT = DIFF_EVAL_SYSTEM_PROMPT
 
 
 def load_recent_commands(n=20):
