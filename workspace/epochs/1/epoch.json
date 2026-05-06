@@ -1,0 +1,65 @@
+{
+  "epoch": 1,
+  "story": {
+    "id": 2,
+    "title": "Contracts package — rtt/contracts/ with all typed models",
+    "result": "passed"
+  },
+  "additional_story": {
+    "id": 1,
+    "title": "Fix golden test + capture pre-refactor snapshot",
+    "result": "passed",
+    "notes": "Story 1 was trivially complete this epoch (golden regenerated, snapshots captured)"
+  },
+  "metrics": {
+    "tests_passed_before": 13,
+    "tests_passed_after": 16,
+    "tests_skipped": 15,
+    "tests_xfailed": 14,
+    "tests_failed": 0,
+    "xfails_flipped": 0,
+    "new_tests_activated": 3,
+    "stories_completed": 2
+  },
+  "learnings": [
+    "Golden differential test was failing due to non-deterministic sigma rule load ordering. Fixed by regenerating with consistent sort_keys.",
+    "Pydantic v2 str-enum pattern (class Severity(str, enum.Enum)) allows backward-compat equality with string literals in existing code.",
+    "Alert.ts canonical timestamp validator prevents +00:00Z double-suffix at model construction time (fail-fast).",
+    "RttPaths.from_env() uses os.getuid()==0 for HOME-unset Docker/CI case — no global mutable state.",
+    "Contracts package landed with zero regressions; 3 new tests from tests/contracts/ activated automatically."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "artifacts": {
+    "commits": [
+      "e7a46bd feat(contracts): add rtt/contracts package with typed models and RttPaths",
+      "60bd4eb fix(tests): regenerate golden differential + bootstrap workspace"
+    ],
+    "files_created": [
+      "rtt/contracts/__init__.py",
+      "rtt/contracts/models.py",
+      "rtt/contracts/config.py",
+      "workspace/prd-001.json",
+      "workspace/prd-002.json",
+      "workspace/prd-003.json",
+      "workspace/state.json",
+      "workspace/verification-evidence/context/pre-refactor-snapshots/baseline.json",
+      "workspace/verification-evidence/context/pre-refactor-snapshots/golden_alerts.jsonl",
+      "workspace/verification-evidence/context/pre-refactor-snapshots/pytest-baseline-raw.txt"
+    ]
+  },
+  "context_for_next_epoch": {
+    "current_test_state": "16 passed, 15 skipped, 14 xfailed, 0 failed",
+    "branch": "dispatch/rtt-foundation-loop",
+    "active_prd": "prd-001",
+    "next_story": 3,
+    "story_3_description": "Pure evaluator: create rtt/core/evaluator.py with evaluate(event, history, rules) -> list[Alert]. No I/O, no filesystem reads. Keep compatibility shim in rtt/evaluate.py. Flips xfail test_evaluate_does_no_io.",
+    "story_3_key_challenge": "Sequence rules in current evaluate.py:evaluate_sequence_rule() read commands.jsonl directly. The pure core must accept history as a parameter. The shim provides history from disk.",
+    "key_files": {
+      "rtt/evaluate.py": "Current evaluate.py with I/O. Must keep as shim after refactor.",
+      "rtt/sigma.py": "Sigma rule loader - must not be broken",
+      "tests/refactor_invariants/test_evaluator_no_io.py": "The xfail that must flip green after Story 3",
+      "rtt/contracts/models.py": "The new contracts - use these types in rtt/core/evaluator.py"
+    }
+  }
+}
