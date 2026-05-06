@@ -34,9 +34,11 @@ from rtt.arena.agents import (
 )
 from rtt.cli.dataset import add_entry as dataset_add, load_dataset, evaluate_dataset
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-ARENA_RULES_DIR = os.path.join(RTT_DIR, "rules", "arena_generated")
-REPORTS_DIR = os.path.join(RTT_DIR, "reports")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+_rtt_base = _paths.rtt_dir
+ARENA_RULES_DIR = str(_paths.rules_dir / "arena_generated")
+REPORTS_DIR = str(_rtt_base / "reports")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 

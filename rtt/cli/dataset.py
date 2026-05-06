@@ -23,9 +23,11 @@ from pathlib import Path
 
 from rtt.evaluate import evaluate, load_rules, evaluate_single_rule
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-DATASET_DIR = os.path.join(RTT_DIR, "dataset")
-DATASET_FILE = os.path.join(DATASET_DIR, "labeled_commands.jsonl")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+_rtt_base = _paths.rtt_dir
+DATASET_DIR = str(_rtt_base / "dataset")
+DATASET_FILE = str(_rtt_base / "dataset" / "labeled_commands.jsonl")
 
 
 def ensure_dataset():

@@ -18,8 +18,9 @@ from pathlib import Path
 
 from rtt.utils.llm_api import anthropic_completion
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-DIFFS_LOG = os.path.join(RTT_DIR, "logs", "diffs.jsonl")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 SYSTEM_PROMPT = """\

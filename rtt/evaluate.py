@@ -22,14 +22,8 @@ from datetime import datetime
 
 import yaml
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-# RTT_RULES_DIR env override allows hermetic tests / alt rule sets without touching ~/.rtt.
-# When unset, behaviour is unchanged: ~/.rtt/rules.
-RULES_DIR = os.environ.get("RTT_RULES_DIR") or os.path.join(RTT_DIR, "rules")
-SIGMA_DIR = os.environ.get("RTT_SIGMA_DIR") or os.path.join(RTT_DIR, "sigma_rules")
-LOGS_DIR = os.environ.get("RTT_LOGS_DIR") or os.path.join(RTT_DIR, "logs")
-COMMANDS_LOG = os.path.join(LOGS_DIR, "commands.jsonl")
-ALERTS_LOG = os.path.join(LOGS_DIR, "alerts.jsonl")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
 
 # Also check for sigma_rules in the project directory
 PROJECT_SIGMA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sigma_rules")
@@ -44,7 +38,7 @@ _SIGMA_RULES: list = []
 def load_rules():
     """Load all YAML rule files from the rules directory."""
     rules = []
-    for path in globmod.glob(os.path.join(RULES_DIR, "**", "*.yaml"), recursive=True):
+    for path in globmod.glob(os.path.join(str(_paths.rules_dir), "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
                 data = yaml.safe_load(f)
@@ -57,11 +51,11 @@ def load_rules():
 
 def get_recent_commands(session_id, window):
     """Get the last N commands for a given session from the central log."""
-    if not os.path.exists(COMMANDS_LOG):
+    if not os.path.exists(str(_paths.commands_log)):
         return []
     commands = []
     try:
-        with open(COMMANDS_LOG) as f:
+        with open(str(_paths.commands_log)) as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -133,7 +127,7 @@ def load_sigma_rules():
             return []
 
     all_sigma = []
-    for sigma_dir in [SIGMA_DIR, PROJECT_SIGMA_DIR]:
+    for sigma_dir in [str(_paths.sigma_dir), PROJECT_SIGMA_DIR]:
         if os.path.isdir(sigma_dir):
             loader = SigmaLoader(sigma_dir)
             loader.load()
@@ -185,9 +179,9 @@ def evaluate(command, session_id=None):
 
 def log_alerts(alerts):
     """Append alerts to the alerts log."""
-    os.makedirs(LOGS_DIR, exist_ok=True)
+    _paths.logs_dir.mkdir(parents=True, exist_ok=True)
     try:
-        with open(ALERTS_LOG, "a") as f:
+        with open(str(_paths.alerts_log), "a") as f:
             for alert in alerts:
                 f.write(json.dumps(alert) + "\n")
     except IOError as e:

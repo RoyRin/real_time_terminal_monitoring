@@ -19,10 +19,10 @@ from pathlib import Path
 
 # Add project root to path
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-LOGS_DIR = os.path.join(RTT_DIR, "logs")
-COMMANDS_LOG = os.path.join(LOGS_DIR, "commands.jsonl")
-DIFFS_LOG = os.path.join(LOGS_DIR, "diffs.jsonl")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+COMMANDS_LOG = str(_paths.commands_log)
+DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 SYSTEM_PROMPT = """\

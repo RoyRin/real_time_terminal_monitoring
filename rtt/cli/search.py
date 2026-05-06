@@ -21,9 +21,10 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-COMMANDS_LOG = os.path.join(RTT_DIR, "logs", "commands.jsonl")
-ALERTS_LOG = os.path.join(RTT_DIR, "logs", "alerts.jsonl")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+COMMANDS_LOG = str(_paths.commands_log)
+ALERTS_LOG = str(_paths.alerts_log)
 
 # Terminal colors
 C_RESET = "\033[0m"

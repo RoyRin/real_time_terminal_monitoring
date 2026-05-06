@@ -18,12 +18,13 @@ from pathlib import Path
 
 from rtt.utils.llm_api import anthropic_completion
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-LOGS_DIR = os.path.join(RTT_DIR, "logs")
-COMMANDS_LOG = os.path.join(LOGS_DIR, "commands.jsonl")
-DIFFS_LOG = os.path.join(LOGS_DIR, "diffs.jsonl")
-ALERTS_LOG = os.path.join(LOGS_DIR, "alerts.jsonl")
-REPORTS_DIR = os.path.join(RTT_DIR, "reports")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+_rtt_base = _paths.rtt_dir
+COMMANDS_LOG = str(_paths.commands_log)
+DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
+ALERTS_LOG = str(_paths.alerts_log)
+REPORTS_DIR = str(_rtt_base / "reports")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 SYSTEM_PROMPT = """\
