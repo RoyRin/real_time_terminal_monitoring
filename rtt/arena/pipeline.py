@@ -34,9 +34,11 @@ from rtt.arena.agents import (
 )
 from rtt.cli.dataset import add_entry as dataset_add, load_dataset, evaluate_dataset
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-ARENA_RULES_DIR = os.path.join(RTT_DIR, "rules", "arena_generated")
-REPORTS_DIR = os.path.join(RTT_DIR, "reports")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+_rtt_base = _paths.rtt_dir
+ARENA_RULES_DIR = str(_paths.rules_dir / "arena_generated")
+REPORTS_DIR = str(_rtt_base / "reports")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 
@@ -326,7 +328,7 @@ def apply_refinements(refinements):
 def _add_exclusion_to_rule(rule_id, exclude_pattern):
     """Add exclude_pattern to a rule in the YAML files."""
     import glob
-    rules_dir = os.path.join(RTT_DIR, "rules")
+    rules_dir = str(_paths.rules_dir)
     for path in glob.glob(os.path.join(rules_dir, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
@@ -353,7 +355,7 @@ def _add_exclusion_to_rule(rule_id, exclude_pattern):
 def _update_rule_pattern(rule_id, new_pattern):
     """Update a rule's pattern in the YAML files."""
     import glob
-    rules_dir = os.path.join(RTT_DIR, "rules")
+    rules_dir = str(_paths.rules_dir)
     for path in glob.glob(os.path.join(rules_dir, "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
@@ -428,7 +430,7 @@ Respond as a structured markdown report."""
 
 def run_pipeline(args):
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = os.path.join(RTT_DIR, "pipeline", f"run_{ts}")
+    run_dir = str(_rtt_base / "pipeline" / f"run_{ts}")
     os.makedirs(run_dir, exist_ok=True)
 
     if args.goals == "all":

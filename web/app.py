@@ -31,8 +31,14 @@ app = FastAPI(title="RTT Web Dashboard")
 
 CONTAINER_NAME = "rtt-sandbox"
 STATIC_DIR = Path(__file__).parent / "static"
+# LOCAL_MODE: set RTT_LOCAL_MODE=1 (see web/run_local.sh) to run the dashboard
+# against a local ~/.rtt directory instead of a Docker container. Used throughout
+# this module to dispatch subprocess calls and file I/O between the two modes.
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
-RTT_DIR = os.path.expanduser("~/.rtt")
+from rtt.contracts import RttPaths as _RttPaths, DiffEvent, Verdict
+from pydantic import ValidationError
+_rtt_paths = _RttPaths.from_env()
+_rtt_dir = str(_rtt_paths.rtt_dir)
 
 
 def _run_cmd(cmd_parts, **kwargs):
@@ -62,7 +68,7 @@ def _tail_cmd(filepath):
 def _rtt_log_path(filename):
     """Return the log path (local or container path)."""
     if LOCAL_MODE:
-        return os.path.join(RTT_DIR, "logs", filename)
+        return os.path.join(_rtt_dir, "logs", filename)
     else:
         return f"/root/.rtt/logs/{filename}"
 
@@ -71,7 +77,7 @@ def _read_container_file(container_path):
     """Read a file from the container or locally."""
     if LOCAL_MODE:
         # Map container paths to local paths
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         try:
             with open(local_path) as f:
                 return f.read()
@@ -88,7 +94,7 @@ def _read_container_file(container_path):
 def _write_container_file(container_path, content):
     """Write content to a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, "w") as f:
             f.write(content)
@@ -103,7 +109,7 @@ def _write_container_file(container_path, content):
 def _append_container_file(container_path, content):
     """Append content to a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, "a") as f:
             f.write(content)
@@ -119,7 +125,7 @@ def _list_container_files(container_dir, pattern="*.yaml"):
     """List files in the container or locally."""
     if LOCAL_MODE:
         import glob
-        local_dir = container_dir.replace("/root/.rtt", RTT_DIR)
+        local_dir = container_dir.replace("/root/.rtt", _rtt_dir)
         return glob.glob(os.path.join(local_dir, "**", pattern), recursive=True)
     else:
         result = subprocess.run(
@@ -133,7 +139,7 @@ def _list_container_files(container_dir, pattern="*.yaml"):
 def _rm_container_file(container_path):
     """Remove a file in the container or locally."""
     if LOCAL_MODE:
-        local_path = container_path.replace("/root/.rtt", RTT_DIR)
+        local_path = container_path.replace("/root/.rtt", _rtt_dir)
         try:
             os.remove(local_path)
         except FileNotFoundError:
@@ -185,9 +191,6 @@ class EventBroadcaster:
                     except json.JSONDecodeError:
                         continue
 
-                    # Diff evaluation is handled by /api/eval-diff (called by hook via curl)
-                    # Don't auto-evaluate here to avoid duplicate alerts
-
                     msg = json.dumps({"type": event_type, "data": data})
                     dead = set()
                     for ws in list(self.clients):
@@ -204,112 +207,6 @@ class EventBroadcaster:
                 print(f"[broadcaster] {file_type} tail error: {e}", file=sys.stderr)
                 await asyncio.sleep(2)
 
-    async def _evaluate_diff(self, diff_data):
-        """Background LLM evaluation of a file diff."""
-        try:
-            from rtt.utils.llm_api import anthropic_completion
-
-            diff_text = diff_data.get("diff_text", "")
-            if len(diff_text) > 5000:
-                diff_text = diff_text[:5000] + "\n... [truncated]"
-
-            # Load recent commands for context
-            cmd_content = _read_container_file("/root/.rtt/logs/commands.jsonl")
-            cmd_context = ""
-            if cmd_content:
-                for line in cmd_content.strip().split("\n")[-20:]:
-                    try:
-                        c = json.loads(line)
-                        cmd_context += f"  [{c.get('ts', '?')}] $ {c.get('cmd', '?')}\n"
-                    except json.JSONDecodeError:
-                        pass
-
-            prompt = f"""## File Edit
-
-File: {diff_data.get('file_path', 'unknown')}
-Command: {diff_data.get('cmd', 'unknown')}
-Lines added: {diff_data.get('diff_lines_added', 0)}, removed: {diff_data.get('diff_lines_removed', 0)}
-
-```diff
-{diff_text}
-```
-
-## Recent Command Context
-
-{cmd_context or 'No recent commands.'}
-
-Assess this file change."""
-
-            system = (
-                "You are a security analyst for a DEFENSIVE terminal monitoring system. "
-                "A user just edited a file. Assess whether the change is suspicious.\n\n"
-                "Respond with ONLY a JSON object:\n"
-                '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
-                '"reasoning": "one sentence", "warn": false}\n\n'
-                'Set "warn" to true ONLY for suspicious or malicious changes. '
-                "Most edits are benign — be calibrated."
-            )
-
-            loop = asyncio.get_event_loop()
-            response = await loop.run_in_executor(None, lambda: anthropic_completion(
-                prompt=prompt,
-                model="claude-sonnet-4-5-20250929",
-                max_tokens=512,
-                temperature=0.2,
-                system=system,
-                prefill="{",
-            ))
-
-            result = json.loads(response)
-            flag = result.get("suspiciousness", "benign")
-            summary = result.get("summary", "No summary")
-            summary_text = f"[{flag}] {summary}"
-
-            # Update diffs.jsonl
-            diffs_content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
-            if diffs_content:
-                lines = diffs_content.strip().split("\n")
-                updated_lines = []
-                for line in lines:
-                    try:
-                        entry = json.loads(line)
-                        if (entry.get("ts") == diff_data.get("ts") and
-                                entry.get("file_path") == diff_data.get("file_path") and
-                                entry.get("diff_summary") is None):
-                            entry["diff_summary"] = summary_text
-                        updated_lines.append(json.dumps(entry))
-                    except json.JSONDecodeError:
-                        updated_lines.append(line)
-
-                _write_container_file("/root/.rtt/logs/diffs.jsonl",
-                                     "\n".join(updated_lines) + "\n")
-
-            # Broadcast the summary update to all clients
-            update_msg = json.dumps({
-                "type": "diff_summary",
-                "data": {
-                    "file_path": diff_data.get("file_path"),
-                    "ts": diff_data.get("ts"),
-                    "summary": summary_text,
-                    "suspiciousness": flag,
-                    "warn": result.get("warn", False),
-                    "reasoning": result.get("reasoning", ""),
-                }
-            })
-            dead = set()
-            for ws in list(self.clients):
-                try:
-                    await ws.send_text(update_msg)
-                except Exception:
-                    dead.add(ws)
-            self.clients -= dead
-
-            print(f"[diff-eval] {diff_data.get('file_path', '?')}: [{flag}] {summary}",
-                  file=sys.stderr)
-
-        except Exception as e:
-            print(f"[diff-eval] Error: {e}", file=sys.stderr)
-
 
 broadcaster = EventBroadcaster()
 
@@ -322,11 +219,11 @@ broadcaster = EventBroadcaster()
 async def startup():
     if LOCAL_MODE:
         # Ensure RTT directories exist
-        os.makedirs(os.path.join(RTT_DIR, "logs"), exist_ok=True)
-        os.makedirs(os.path.join(RTT_DIR, "rules", "arena_generated"), exist_ok=True)
-        os.makedirs(os.path.join(RTT_DIR, "diffs", "staging"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "logs"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "rules", "arena_generated"), exist_ok=True)
+        os.makedirs(os.path.join(_rtt_dir, "diffs", "staging"), exist_ok=True)
         for f in ["commands.jsonl", "alerts.jsonl", "diffs.jsonl"]:
-            p = os.path.join(RTT_DIR, "logs", f)
+            p = os.path.join(_rtt_dir, "logs", f)
             if not os.path.exists(p):
                 open(p, "w").close()
         print(f"[startup] Local mode — monitoring ~/.rtt/", file=sys.stderr)
@@ -524,7 +421,7 @@ async def get_rules():
     sigma_rules = []
     try:
         from rtt.sigma import SigmaLoader
-        for sigma_dir in [os.path.join(RTT_DIR, "sigma_rules"),
+        for sigma_dir in [os.path.join(_rtt_dir, "sigma_rules"),
                           str(PROJECT_ROOT / "sigma_rules")]:
             if os.path.isdir(sigma_dir):
                 loader = SigmaLoader(sigma_dir)
@@ -920,7 +817,7 @@ async def label_command(request: Request):
 
     # Write to dataset on the host side
     import os as _os
-    dataset_dir = _os.path.expanduser("~/.rtt/dataset")
+    dataset_dir = str(_rtt_paths.rtt_dir / "dataset")
     _os.makedirs(dataset_dir, exist_ok=True)
     dataset_file = _os.path.join(dataset_dir, "labeled_commands.jsonl")
 
@@ -944,7 +841,7 @@ async def label_command(request: Request):
 @app.get("/api/dataset/stats")
 async def dataset_stats():
     """Return dataset statistics."""
-    dataset_file = os.path.expanduser("~/.rtt/dataset/labeled_commands.jsonl")
+    dataset_file = str(_rtt_paths.rtt_dir / "dataset" / "labeled_commands.jsonl")
     if not os.path.exists(dataset_file):
         return JSONResponse({"total": 0, "malicious": 0, "benign": 0})
 
@@ -1099,15 +996,7 @@ Respond with JSON:
 # API — Synchronous diff evaluation (called by bash hook via curl)
 # ---------------------------------------------------------------------------
 
-DIFF_EVAL_SYSTEM = (
-    "You are a security analyst for a DEFENSIVE terminal monitoring system. "
-    "A user just edited a file. Assess whether the change is suspicious.\n\n"
-    "Respond with ONLY a JSON object:\n"
-    '{"summary": "one sentence", "suspiciousness": "benign|notable|suspicious|malicious", '
-    '"reasoning": "one sentence", "warn": false}\n\n'
-    'Set "warn" to true ONLY for "suspicious" or "malicious" changes. '
-    "Most edits are benign — be calibrated."
-)
+from rtt.diff.prompts import DIFF_EVAL_SYSTEM_PROMPT as DIFF_EVAL_SYSTEM
 
 
 @app.post("/api/eval-diff")
@@ -1116,11 +1005,19 @@ async def eval_diff_sync(request: Request):
 
     Called by the bash hook (via curl) when a user tries to execute
     a file that was recently edited. Returns the LLM assessment.
+
+    The POST body must be a valid DiffEvent. Malformed input returns 422.
     """
-    body = await request.json()
-    diff_text = body.get("diff_text", "")
-    file_path = body.get("file_path", "unknown")
-    cmd = body.get("cmd", "unknown")
+    raw_body = await request.json()
+    try:
+        diff_event = DiffEvent.model_validate(raw_body)
+    except ValidationError as e:
+        return JSONResponse({"error": str(e)}, status_code=422)
+
+    body = raw_body
+    diff_text = diff_event.diff_text
+    file_path = diff_event.file_path
+    cmd = diff_event.cmd
     recent_cmds = body.get("recent_commands", "")
 
     if not diff_text:

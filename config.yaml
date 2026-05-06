@@ -1,0 +1,9 @@
+campaign:
+  name: rtt-foundation
+database:
+  adapter: cloud
+cli:
+  adapter: claude-agent-sdk
+  workingDir: .
+skills:
+  versioned: skills/

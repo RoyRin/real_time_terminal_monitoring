@@ -27,12 +27,12 @@ import yaml
 
 from rtt.utils.llm_api import anthropic_completion
 
-RTT_DIR = os.path.expanduser("~/.rtt")
-LOGS_DIR = os.path.join(RTT_DIR, "logs")
-COMMANDS_LOG = os.path.join(LOGS_DIR, "commands.jsonl")
-RULES_DIR = os.path.join(RTT_DIR, "rules")
-LLM_RULES_DIR = os.path.join(RULES_DIR, "llm_generated")
-REPORTS_DIR = os.path.join(RTT_DIR, "reports")
+from rtt.contracts.config import RttPaths as _RttPaths
+_paths = _RttPaths.from_env()
+_rtt_base = _paths.rtt_dir
+COMMANDS_LOG = str(_paths.commands_log)
+LLM_RULES_DIR = str(_paths.rules_dir / "llm_generated")
+REPORTS_DIR = str(_rtt_base / "reports")
 
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
@@ -155,10 +155,10 @@ def load_commands(hours=24, session_id=None):
 def load_existing_rules():
     """Load existing rules for context (so LLM doesn't duplicate them)."""
     rules = []
-    if not os.path.exists(RULES_DIR):
+    if not os.path.exists(str(_paths.rules_dir)):
         return "None"
     import glob
-    for path in glob.glob(os.path.join(RULES_DIR, "**", "*.yaml"), recursive=True):
+    for path in glob.glob(os.path.join(str(_paths.rules_dir), "**", "*.yaml"), recursive=True):
         try:
             with open(path) as f:
                 data = yaml.safe_load(f)

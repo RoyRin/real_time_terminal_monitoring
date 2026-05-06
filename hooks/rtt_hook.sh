@@ -12,7 +12,9 @@ fi
 export _RTT_LOADED=1
 
 # --- Configuration ---
-RTT_DIR="${HOME}/.rtt"
+# RTT_DIR: use env var override if set, else derive from HOME.
+# RttPaths.export_env() exports RTT_DIR so the hook uses the Python-computed value.
+: "${RTT_DIR:=${HOME}/.rtt}"
 RTT_LOG_DIR="${RTT_DIR}/logs"
 RTT_LOG_FILE="${RTT_LOG_DIR}/commands.jsonl"
 RTT_DIFF_LOG="${RTT_LOG_DIR}/diffs.jsonl"
