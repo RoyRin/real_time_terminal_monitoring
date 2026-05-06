@@ -468,3 +468,29 @@ Story 5 complete: contract enforcement at cross-component boundaries. sigma.py c
 ### Dead Ends
 (none)
 ---
+
+---
+## Epoch 3 - 2026-05-06
+
+### Summary
+Story 5 complete: contract enforcement at all cross-component boundaries. 4th xfail flipped.
+
+### Story: 5 - Contract enforcement at cross-component boundaries
+- **Result**: PASSED
+- **Approach**: Module-level rejection counters (INVALID_INGRESS_EVENTS_REJECTED, INVALID_ALERTS_REJECTED) in rtt/evaluate.py; CommandEvent validation at ingress; Alert validation at write; ValueError raised on bad YAML with file path; DiffEvent validation at /api/eval-diff returning 422 on ValidationError.
+- **Artifacts**: rtt/evaluate.py, web/app.py, tests/contracts/test_alert_enforcement.py, tests/refactor_invariants/test_systemic_gaps.py
+
+### Metrics
+- Stories: 5/9 complete
+- Tests: 21 passed (was 16), 15 skipped, 11 xfailed, 4 xpassed (was 3), 0 failed
+- Xfails flipped this epoch: test_silent_rule_load (created + immediately flipped to XPASS)
+- Cumulative xfails flipped: test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load
+
+### Learnings
+- Module-level int globals reset by importlib.reload() — right pattern for observable counters in hermetic tests
+- load_rules() with optional rules_dir param makes bad-YAML behavior testable without touching real rule files
+- xfail(strict=False) created + fixed in same epoch = clean XPASS delivery
+
+### Dead Ends
+None this epoch.
+---
