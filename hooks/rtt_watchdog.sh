@@ -9,7 +9,7 @@
 #   3. The evaluate script still exists
 #   4. Active shell sessions still have DEBUG traps
 
-RTT_DIR="${HOME}/.rtt"
+RTT_DIR="${RTT_DIR:-${HOME}/.rtt}"
 RTT_LOG_FILE="${RTT_DIR}/logs/commands.jsonl"
 RTT_ALERTS_LOG="${RTT_DIR}/logs/alerts.jsonl"
 WATCHDOG_PID_FILE="${RTT_DIR}/watchdog.pid"

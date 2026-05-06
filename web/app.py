@@ -32,7 +32,9 @@ app = FastAPI(title="RTT Web Dashboard")
 CONTAINER_NAME = "rtt-sandbox"
 STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
-RTT_DIR = os.path.expanduser("~/.rtt")
+from rtt.contracts import RttPaths as _RttPaths
+_rtt_paths = _RttPaths.from_env()
+RTT_DIR = str(_rtt_paths.rtt_dir)
 
 
 def _run_cmd(cmd_parts, **kwargs):
@@ -920,7 +922,7 @@ async def label_command(request: Request):
 
     # Write to dataset on the host side
     import os as _os
-    dataset_dir = _os.path.expanduser("~/.rtt/dataset")
+    dataset_dir = str(_rtt_paths.rtt_dir / "dataset")
     _os.makedirs(dataset_dir, exist_ok=True)
     dataset_file = _os.path.join(dataset_dir, "labeled_commands.jsonl")
 
@@ -944,7 +946,7 @@ async def label_command(request: Request):
 @app.get("/api/dataset/stats")
 async def dataset_stats():
     """Return dataset statistics."""
-    dataset_file = os.path.expanduser("~/.rtt/dataset/labeled_commands.jsonl")
+    dataset_file = str(_rtt_paths.rtt_dir / "dataset" / "labeled_commands.jsonl")
     if not os.path.exists(dataset_file):
         return JSONResponse({"total": 0, "malicious": 0, "benign": 0})
 
