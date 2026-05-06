@@ -1,0 +1,27 @@
+{
+  "story": 5,
+  "result": "PASS",
+  "criteria_met": {
+    "test_alert_timestamp_canonical_xpass": true,
+    "test_silent_rule_load_xpass": true,
+    "invalid_ingress_counter_exists": true,
+    "invalid_alerts_counter_exists": true,
+    "bad_yaml_raises_with_file_path": true,
+    "sigma_canonical_timestamp_fixed": true,
+    "test_alert_enforcement_all_pass": true
+  },
+  "test_counts": {
+    "passed": 21,
+    "skipped": 15,
+    "xfailed": 11,
+    "xpassed": 4,
+    "failed": 0
+  },
+  "xpassed_names": [
+    "test_all_alert_timestamps_canonical",
+    "test_evaluate_does_no_io",
+    "test_no_path_globals_outside_contracts",
+    "test_silent_rule_load"
+  ],
+  "oversight_note": "oversight skill unavailable in this environment; criteria verified directly against test output and source code"
+}

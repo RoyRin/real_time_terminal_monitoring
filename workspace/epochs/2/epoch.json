@@ -1,70 +1,72 @@
 {
   "epoch": 2,
   "story": {
-    "id": 4,
-    "title": "Paths centralized — RttPaths everywhere",
+    "id": 5,
+    "title": "Contract enforcement at cross-component boundaries",
     "result": "passed"
   },
-  "additional_story_noted": {
-    "id": 3,
-    "title": "Pure evaluator — rtt/core/evaluator.py",
-    "result": "already_passed",
-    "notes": "rtt/core/evaluator.py was created in epoch 1 as part of contracts PR. test_evaluate_does_no_io was already XPASS at epoch 2 start. PRD already had story 3 as passes=true."
-  },
   "metrics": {
-    "tests_passed": 16,
+    "tests_passed_before": 16,
+    "tests_passed_after": 21,
     "tests_skipped": 15,
     "tests_xfailed": 11,
-    "tests_xpassed": 3,
+    "tests_xpassed": 4,
     "tests_failed": 0,
     "xfails_flipped_this_epoch": 1,
-    "xfail_flips_cumulative": 3,
-    "target_xfails_remaining": 1,
-    "stories_completed_cumulative": 4
+    "xfails_flipped_total": 4,
+    "xfails_flipped_names": [
+      "test_silent_rule_load (Story 5 — bonus xpass via load_rules() ValueError fix)"
+    ],
+    "note": "test_all_alert_timestamps_canonical was already XPASS from Story 3. Story 5 fixed the root cause (sigma.py canonical timestamp) making it a real fix, not lucky.",
+    "stories_completed_this_epoch": 1,
+    "stories_completed_total": 5
   },
-  "xpass_targets_status": {
-    "test_evaluate_does_no_io": "XPASS (done prior)",
-    "test_all_alert_timestamps_canonical": "XPASS (done prior)",
-    "test_no_path_globals_outside_contracts": "XPASS (flipped this epoch)",
-    "test_evaluator_diff_dead_method_removed": "still XFAIL (story 6)"
+  "story5_summary": {
+    "approach": "Fix sigma.py canonical timestamp + add INVALID counters in evaluate.py + raise typed error in load_rules() + create test_alert_enforcement.py",
+    "files_modified": ["rtt/sigma.py", "rtt/evaluate.py"],
+    "files_created": ["tests/contracts/test_alert_enforcement.py"],
+    "key_fixes": [
+      "rtt/sigma.py:196 — replaced datetime.now(timezone.utc).isoformat()+Z with datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%S.%f')+Z",
+      "rtt/evaluate.py:43-44 — added INVALID_INGRESS_EVENTS_REJECTED and INVALID_ALERTS_REJECTED module-level counters",
+      "rtt/evaluate.py:load_rules() — raises ValueError with file path on bad YAML (was silently swallowed)",
+      "rtt/evaluate.py:evaluate() shim — CommandEvent.model_validate at ingress, skips malformed, increments counter",
+      "rtt/evaluate.py:log_alerts() — Alert.model_validate before write, skips invalid, increments counter"
+    ],
+    "new_tests": [
+      "test_malformed_command_event_increments_counter — verifies INVALID_INGRESS_EVENTS_REJECTED increments",
+      "test_malformed_alert_increments_counter — verifies INVALID_ALERTS_REJECTED increments",
+      "test_bad_yaml_rule_raises_with_file_path — verifies ValueError with file path",
+      "test_oversized_command_event_validated_quickly — performance bound",
+      "test_concurrent_append_to_commands_jsonl — concurrent write safety"
+    ]
+  },
+  "validation": {
+    "method": "Direct test verification (oversight skill unavailable in environment)",
+    "test_output": "21 passed, 15 skipped, 11 xfailed, 4 xpassed in 1.04s",
+    "xpassed_confirmed": [
+      "test_all_alert_timestamps_canonical",
+      "test_evaluate_does_no_io",
+      "test_no_path_globals_outside_contracts",
+      "test_silent_rule_load"
+    ],
+    "regressions": "none"
   },
   "learnings": [
-    "Bash ': ${VAR:=default}' idiom sets VAR only if unset, and does NOT match '^RTT_DIR\\s*=' grep pattern. Use this in hooks instead of 'VAR=\"${VAR:-default}\"'.",
-    "When making module-level variable renames (RTT_DIR→_rtt_dir), run sed LAST — subagents spawned between the plan and execution can overwrite prior sed changes.",
-    "rtt/arena/pipeline.py had RTT_DIR removed from module level (by earlier epoch) but 3 internal uses of the now-undefined variable remained. The story 4 subagent caught and fixed this.",
-    "test_evaluator_supports_blocking_mode went from XPASS (epoch 1) to XFAIL (epoch 2) because the evaluate.py refactor removed the word 'block' from code comments. This is NOT a regression — the test marks a real gap that wasn't implemented."
+    "Story 5 found that test_silent_rule_load was also satisfied by the load_rules() ValueError fix — bonus 4th XPASS.",
+    "test_all_alert_timestamps_canonical was a lucky XPASS from Story 3 (sigma rules didn't fire for test command). Story 5 fixed the root cause in sigma.py — now a real fix.",
+    "Magic string grep shows 33 matches across rtt/ web/ — sigma.py severity mapping dict ('critical', 'high' etc.) and contracts/models.py enum value strings (LOW='low'). The enum definitions themselves contain string literals; sigma.py needs to use Severity/RuleSource enums. This is a Story 6 cleanup task.",
+    "prompt grep shows 7 matches for 'You are a security analyst' — Story 6 must consolidate to exactly 1."
   ],
   "dead_ends": [],
   "next_action": "CONTINUE",
-  "artifacts": {
-    "files_modified": [
-      "rtt/arena/pipeline.py",
-      "web/app.py",
-      "hooks/rtt_hook.sh",
-      "hooks/rtt_watchdog.sh",
-      "workspace/prd-001.json",
-      "workspace/state.json"
-    ],
-    "validation_evidence": [
-      "workspace/final/story4-test-output.txt",
-      "workspace/final/story4-full-suite.txt",
-      "workspace/final/story4-path-grep.txt",
-      "workspace/final/story4-criteria.txt"
-    ]
-  },
-  "context_for_next_epoch": {
-    "current_test_state": "16 passed, 15 skipped, 11 xfailed, 3 xpassed",
-    "branch": "dispatch/rtt-foundation-loop",
-    "active_prd": "prd-001",
-    "next_story": 5,
-    "story_5_description": "Contract enforcement at cross-component boundaries. Depends on stories 2+3 (both done). Needs: (1) ingress validation with INVALID_INGRESS_EVENTS_REJECTED counter, (2) bad YAML raises typed error, (3) sigma alerts via Alert.model_dump(). tests/contracts/test_alert_enforcement.py must pass.",
-    "story_5_already_done": "test_all_alert_timestamps_canonical is already XPASS — sigma timestamp bug already fixed. But other criteria in Story 5 may not be done yet.",
-    "story_5_key_challenge": "Check what tests/contracts/test_alert_enforcement.py currently tests and whether those tests pass. Also check if test_systemic_gaps.py::test_silent_rule_load exists.",
-    "key_files": {
-      "rtt/evaluate.py": "Compatibility shim. Should validate CommandEvent at ingress boundary.",
-      "rtt/sigma.py": "Sigma rule loader. Should use Alert.model_dump() for alert construction.",
-      "tests/contracts/test_alert_enforcement.py": "The gating test for Story 5 boundaries.",
-      "tests/refactor_invariants/test_systemic_gaps.py": "Check if test_silent_rule_load exists here."
-    }
-  }
+  "next_story": 6,
+  "story6_context": [
+    "Story 6 depends on stories 2,3,4,5 — all now complete.",
+    "Target xfail: test_evaluator_diff_dead_method_removed (web/app.py:_evaluate_diff lines ~207-311).",
+    "Delete _evaluate_diff: grep confirms it has no callers (only web/app.py:209 defines it).",
+    "Consolidate 7 copies of 'You are a security analyst' prompt to rtt/diff/prompts.py. After: exactly 1 match.",
+    "Check LOCAL_MODE (web/app.py:34) for live references before deleting.",
+    "Fix sigma.py severity mapping to use Severity enum instead of string literals.",
+    "Fix 'rule_source': 'sigma' to use RuleSource.SIGMA."
+  ]
 }

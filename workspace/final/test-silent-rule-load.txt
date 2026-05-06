@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini
+collecting ... collected 1 item
+
+tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load XPASS [100%]
+
+=================================== XPASSES ====================================
+=========================== short test summary info ============================
+XPASS tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load - Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing.
+============================== 1 xpassed in 0.14s ==============================

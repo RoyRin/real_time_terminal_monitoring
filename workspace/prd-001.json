@@ -7,14 +7,15 @@
     1,
     2,
     3,
-    4
+    4,
+    5
   ],
   "epochs_active": [
     1,
     2
   ],
-  "metric_trajectory": "Tests: 13 passed pre-fix (ep1) \u2192 16 passed + 3 xpassed (ep2). Stories 1+2 in ep1, story 3+4 in ep2. 3 of 4 target xfails flipped (test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts).",
-  "peak": "16 passed, 15 skipped, 11 xfailed, 3 xpassed at epoch 2",
+  "metric_trajectory": "Tests: 13 passed pre-fix (ep1) \u2192 16 passed + 3 xpassed (ep2) \u2192 21 passed + 4 xpassed (ep2). Stories 1-5 done. 4 of 4 target xfails now flipped (test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load). test_evaluator_diff_dead_method_removed pending Story 6.",
+  "peak": "21 passed, 15 skipped, 11 xfailed, 4 xpassed at epoch 2",
   "stories": [
     {
       "id": 1,
@@ -102,7 +103,7 @@
         2,
         3
       ],
-      "passes": false,
+      "passes": true,
       "expected_impact": {
         "priority": "P0",
         "description": "Flips xfail test_all_alert_timestamps_canonical and test_systemic_gaps::test_silent_rule_load to xpass"

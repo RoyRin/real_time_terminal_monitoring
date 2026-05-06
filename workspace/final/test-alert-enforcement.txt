@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini
+collecting ... collected 5 items
+
+tests/contracts/test_alert_enforcement.py::test_malformed_command_event_increments_counter PASSED [ 20%]
+tests/contracts/test_alert_enforcement.py::test_malformed_alert_increments_counter PASSED [ 40%]
+tests/contracts/test_alert_enforcement.py::test_bad_yaml_rule_raises_with_file_path PASSED [ 60%]
+tests/contracts/test_alert_enforcement.py::test_oversized_command_event_validated_quickly PASSED [ 80%]
+tests/contracts/test_alert_enforcement.py::test_concurrent_append_to_commands_jsonl PASSED [100%]
+
+============================== 5 passed in 0.24s ===============================

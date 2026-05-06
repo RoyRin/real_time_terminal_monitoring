@@ -1,0 +1,33 @@
+rtt/sigma.py:        return {"informational": "low", "low": "low", "medium": "medium",
+rtt/sigma.py:                "high": "high", "critical": "critical"}.get(self.level, "medium")
+rtt/sigma.py:                "rule_source": "sigma",
+rtt/sigma.py:                    level=data.get("level", "medium"),
+rtt/contracts/models.py:    LOW = "low"
+rtt/contracts/models.py:    MEDIUM = "medium"
+rtt/contracts/models.py:    HIGH = "high"
+rtt/contracts/models.py:    CRITICAL = "critical"
+rtt/contracts/models.py:    NATIVE = "native"
+rtt/contracts/models.py:    SIGMA = "sigma"
+rtt/contracts/models.py:    SEQUENCE = "sequence"
+rtt/contracts/models.py:    LLM = "llm"
+rtt/contracts/config.py:            "sigma": self.sigma_dir,
+rtt/core/evaluator.py:                    "rule_source": "sigma",
+rtt/core/evaluator.py:        if rule_type == "sequence" and session_id:
+rtt/core/evaluator.py:        elif rule_type != "sequence":
+rtt/core/evaluator.py:                "rule_source": "native",
+rtt/core/evaluator.py:                "severity": rule.get("severity", "medium"),
+rtt/cli/behavior.py:                rel = c.get("relevance", "low")
+rtt/cli/analyze.py:        if rule.get("type") == "sequence":
+rtt/cli/benchmark.py:        "difficulty": "medium",
+rtt/cli/benchmark.py:        "difficulty": "medium",
+rtt/cli/benchmark.py:    for diff in ["easy", "medium", "hard"]:
+rtt/arena/arena.py:                sev = rule.get("severity", "medium")
+rtt/arena/agents.py:        if rule.get("type") == "sequence":
+rtt/arena/agents.py:            if rule.get("type") == "sequence":
+web/app.py:        r["rule_source"] = "native"
+web/app.py:                        "rule_source": "sigma",
+web/app.py:        if rule.get("type") == "sequence":
+web/app.py:            if rule.get("type") == "sequence":
+web/app.py:        if updated_rule.get("type") == "sequence":
+web/app.py:        severity_map = {"malicious": "critical", "suspicious": "high", "notable": "medium", "benign": "low"}
+web/app.py:                "severity": severity_map.get(flag, "low"),

@@ -416,3 +416,28 @@ Centralized all RTT path resolution through RttPaths.from_env(). Story 3 was alr
 ### Dead Ends
 - None this epoch
 ---
+
+---
+## Epoch 3 - 2026-05-06
+
+### Summary
+Story 5 (Contract enforcement at cross-component boundaries) passed. 4th xfail flipped: test_silent_rule_load now XPASS.
+
+### Story: 5 - Contract enforcement at cross-component boundaries
+- **Result**: PASSED
+- **Approach**: (1) Switched evaluate() shim to use get_recent_commands_validated() for validated ingress. (2) Created tests/contracts/test_alert_enforcement.py with 5 tests covering malformed CommandEvent, malformed Alert, bad YAML, oversized event, concurrent writes.
+- **Artifacts**: rtt/evaluate.py (modified line 219), tests/contracts/test_alert_enforcement.py (new)
+
+### Metrics
+- Stories: 5/9 complete
+- Tests: 21 passed, 15 skipped, 11 xfailed, 4 xpassed, 0 failed
+- XPasses: test_evaluate_does_no_io, test_all_alert_timestamps_canonical, test_no_path_globals_outside_contracts, test_silent_rule_load
+
+### Learnings
+- Contract enforcement tests need importlib.reload() between tests to reset global counters
+- Sequence rule tests needed CommandEvent-compliant JSONL after ingress validation was wired in
+- POSIX append-atomic invariant verified: single-line JSONL writes ≤4KB are atomic, no flock needed
+
+### Dead Ends
+None
+---

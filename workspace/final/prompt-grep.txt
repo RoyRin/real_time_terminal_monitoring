@@ -1,0 +1,7 @@
+rtt/diff/eval.py:29:You are a security analyst for a DEFENSIVE terminal monitoring system. \
+rtt/cli/behavior.py:31:You are a security analyst producing a behavioral profile of a terminal user \
+rtt/cli/analyze.py:40:You are a security analyst reviewing terminal command logs from a developer workstation.
+rtt/arena/pipeline.py:414:        system="You are a security analyst reviewing detection rule issues for a DEFENSIVE terminal monitoring system.",
+web/app.py:247:                "You are a security analyst for a DEFENSIVE terminal monitoring system. "
+web/app.py:874:You are a security analyst producing a behavioral profile of a terminal user \
+web/app.py:1106:    "You are a security analyst for a DEFENSIVE terminal monitoring system. "
