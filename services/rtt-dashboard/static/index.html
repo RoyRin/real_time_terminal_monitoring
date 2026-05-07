@@ -303,9 +303,21 @@
         let cmdCount = 0;
         let alertCount = 0;
 
+        // Format an alert/command timestamp for display.
+        //
+        // The wire contract is canonical ISO 8601 with microseconds and a Z
+        // suffix (e.g. "2026-05-07T15:51:51.552447Z") — see
+        // packages/rtt-contracts/rtt/contracts/models.py::Alert.check_ts_canonical.
+        // Both `new Date(...)` and the egress validator reject the legacy
+        // "+00:00Z" double-suffix form, so by the time a string reaches this
+        // function it should always parse. The isNaN guard is defense in
+        // depth: if a future regression slips through, the card falls back
+        // to the raw timestamp instead of rendering "Invalid Date".
         function formatTime(ts) {
             try {
-                return new Date(ts).toLocaleTimeString('en-US', { hour12: false });
+                const d = new Date(ts);
+                if (isNaN(d.getTime())) return ts;
+                return d.toLocaleTimeString('en-US', { hour12: false });
             } catch { return ts; }
         }
 
