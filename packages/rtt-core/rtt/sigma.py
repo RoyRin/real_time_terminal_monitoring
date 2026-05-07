@@ -249,6 +249,7 @@ class SigmaLoader:
             except Exception as e:
                 print(f"Warning: Failed to load {filepath}: {e}", file=sys.stderr)
 
+        self.rules.sort(key=lambda r: r.id)
         return loaded
 
     def stats(self) -> Dict[str, Any]:

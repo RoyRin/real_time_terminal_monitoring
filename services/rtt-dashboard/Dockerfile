@@ -16,7 +16,6 @@ RUN pip install --no-cache-dir pyyaml
 # pre-PR#4 sigma timestamp bug ("+00:00Z" double-suffix) into the image
 # because that copy of sigma.py no longer exists at the legacy path.
 COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
-COPY hooks/rtt_watchdog.sh /opt/rtt/hooks/rtt_watchdog.sh
 COPY packages/rtt-core/rtt/evaluate.py /opt/rtt/rtt/evaluate.py
 COPY packages/rtt-core/rtt/sigma.py /opt/rtt/rtt/sigma.py
 COPY packages/rtt-core/rtt/core/ /opt/rtt/rtt/core/
