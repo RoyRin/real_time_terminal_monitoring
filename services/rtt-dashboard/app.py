@@ -35,7 +35,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 # against a local ~/.rtt directory instead of a Docker container. Used throughout
 # this module to dispatch subprocess calls and file I/O between the two modes.
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
-from rtt.contracts import RttPaths as _RttPaths, DiffEvent, Verdict
+from rtt.contracts import RttPaths as _RttPaths, Alert, DiffEvent, Verdict
 from pydantic import ValidationError
 _rtt_paths = _RttPaths.from_env()
 _rtt_dir = str(_rtt_paths.rtt_dir)
@@ -155,6 +155,27 @@ def _rm_container_file(container_path):
 # Event Broadcaster — tails JSONL logs inside the container, broadcasts to WS
 # ---------------------------------------------------------------------------
 
+def _normalize_alert_ts(alert: dict) -> dict:
+    """Coerce a legacy alert ts into the canonical 'Z'-suffixed form.
+
+    Pre-PR#4 sigma alerts emitted ts strings like
+    ``2026-05-07T15:51:51.552447+00:00Z`` (a redundant ``+00:00`` UTC offset
+    immediately followed by a ``Z`` zulu marker). Both ``new Date(...)`` in
+    JS and ``datetime.fromisoformat(...)`` reject that form.
+
+    The canonical form (and the only form ``Alert.model_validate`` accepts
+    after PR#4) is ``YYYY-MM-DDTHH:MM:SS.ffffffZ``. This helper rewrites the
+    legacy form in place; any other shape is returned untouched so
+    validation can reject it explicitly.
+    """
+    ts = alert.get("ts")
+    if isinstance(ts, str) and ts.endswith("+00:00Z"):
+        # Strip the redundant offset; keep the trailing Z.
+        alert = dict(alert)
+        alert["ts"] = ts[: -len("+00:00Z")] + "Z"
+    return alert
+
+
 class EventBroadcaster:
     def __init__(self):
         self.clients: set[WebSocket] = set()
@@ -190,6 +211,24 @@ class EventBroadcaster:
                         data = json.loads(text)
                     except json.JSONDecodeError:
                         continue
+
+                    # For alerts: enforce canonical timestamp at the egress
+                    # boundary. Legacy lines persisted in the docker volume
+                    # may carry the pre-PR#4 "+00:00Z" double-suffix that
+                    # `new Date(...)` in the frontend rejects as Invalid Date.
+                    # Coerce to canonical "...Z" so JS parses cleanly. Drop
+                    # any line that still fails Alert.model_validate so the
+                    # frontend never sees malformed data.
+                    if event_type == "alert":
+                        data = _normalize_alert_ts(data)
+                        try:
+                            Alert.model_validate(data)
+                        except ValidationError as e:
+                            print(
+                                f"[broadcaster] dropping invalid alert: {e}",
+                                file=sys.stderr,
+                            )
+                            continue
 
                     msg = json.dumps({"type": event_type, "data": data})
                     dead = set()
