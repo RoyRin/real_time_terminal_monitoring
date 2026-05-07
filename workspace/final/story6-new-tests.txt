@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 3 items
+
+tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations XPASS [ 33%]
+tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs XPASS [ 66%]
+tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline XPASS [100%]
+
+=================================== XPASSES ====================================
+=========================== short test summary info ============================
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations - TODO(pep420-namespace): verifies the monorepo PEP 420 namespace package is correctly assembled — each rtt.<name> must resolve into packages/rtt-<name>/rtt/<name> and no rtt/__init__.py may exist inside a namespace directory.  Flips green once the monorepo restructure lands and all packages are editable-installed.
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs - TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files.
+XPASS tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline - TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before.
+============================== 3 xpassed in 0.02s ==============================

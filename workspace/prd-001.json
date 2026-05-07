@@ -112,7 +112,8 @@
       "id": 6,
       "title": "Add new invariant tests + verify import baseline match",
       "description": "Create tests/refactor_invariants/test_pep420_namespace_intact.py (xfail \u2192 xpass) and tests/refactor_invariants/test_imports_unchanged.py (xfail \u2192 xpass). Run comm -3 check. Update baseline.json to show 2 new xpasses.",
-      "passes": false,
+      "passes": true,
+      "passed_epoch": 6,
       "depends_on": [
         5
       ],
@@ -173,6 +174,6 @@
       ]
     }
   ],
-  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done.",
-  "peak": "5/8 stories passed at epoch 5"
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done.",
+  "peak": "6/8 stories passed at epoch 6"
 }

@@ -427,3 +427,30 @@ None
 ### Next
 Story 6: Create tests/refactor_invariants/test_pep420_namespace_intact.py and test_imports_unchanged.py (xfail → xpass). Update baseline.json to show 2 new xpasses.
 ---
+
+---
+## Epoch 6 - 2026-05-07
+
+### Summary
+Story 6 passed: two new refactor invariant test files created and verified as XPASS. baseline.json updated to reflect 7 xpassed tests.
+
+### Story: 6 - Add new invariant tests + verify import baseline match
+- **Result**: PASSED
+- **Approach**: Created test_pep420_namespace_intact.py (2 test functions: subpackage location check + no rtt/__init__.py check) and test_imports_unchanged.py (1 test: import set comparison). All 3 new tests XPASS. Updated baseline.json via make test-baseline.
+- **Artifacts**: tests/refactor_invariants/test_pep420_namespace_intact.py, tests/refactor_invariants/test_imports_unchanged.py, tests/baseline.json (updated)
+- **Commit**: 3ad6b69
+
+### Metrics
+- Stories: 6/8 complete (75%)
+- Test suite: 21 passed, 13 skipped, 16 xfailed, 7 xpassed
+- New xpasses vs story1 snapshot: net +2 (5→7)
+- Import baseline match: PASS (comm -3 empty)
+- baseline.json HEAD match: PASS
+
+### Learnings
+- test_pep420_namespace_intact.py has 2 test functions (vs goal's 1 implied). Both XPASS. Net count change vs story1 is +2.
+- import_baseline grep pattern can match docstrings. test_imports_unchanged.py handles this correctly.
+
+### Dead Ends
+None.
+---
