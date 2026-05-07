@@ -2,9 +2,9 @@
 # Start the RTT web dashboard
 set -euo pipefail
 
-# Resolve to repo root (web/ is a subdirectory)
+# Resolve to repo root (services/rtt-dashboard/ is a subdirectory)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Ensure container is running
 if ! docker inspect -f '{{.State.Running}}' rtt-sandbox 2>/dev/null | grep -q true; then
@@ -25,4 +25,4 @@ sleep 1
 
 echo "Starting web server at http://localhost:8000"
 cd "$REPO_ROOT"
-python3 web/app.py
+python3 services/rtt-dashboard/app.py

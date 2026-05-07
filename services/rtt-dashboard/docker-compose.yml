@@ -2,7 +2,7 @@ services:
   rtt-sandbox:
     build:
       context: ..
-      dockerfile: web/Dockerfile
+      dockerfile: services/rtt-dashboard/Dockerfile
     container_name: rtt-sandbox
     stdin_open: true
     extra_hosts:

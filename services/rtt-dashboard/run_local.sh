@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Setup RTT directories if needed
 mkdir -p ~/.rtt/logs ~/.rtt/rules/arena_generated ~/.rtt/diffs/staging ~/.rtt/reports
@@ -31,4 +31,4 @@ sleep 1
 echo "Starting RTT web server (local mode) at http://0.0.0.0:8000"
 echo "Terminal sessions will run bash directly on this machine with RTT hook."
 cd "$REPO_ROOT"
-RTT_LOCAL_MODE=1 python3 web/app.py
+RTT_LOCAL_MODE=1 python3 services/rtt-dashboard/app.py
