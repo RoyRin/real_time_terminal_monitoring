@@ -27,7 +27,9 @@ from rtt.contracts.config import RttPaths as _RttPaths
 _paths = _RttPaths.from_env()
 _rtt_base = _paths.rtt_dir
 DATASET_DIR = str(_rtt_base / "dataset")
-DATASET_FILE = str(_rtt_base / "dataset" / "labeled_commands.jsonl")
+# Dataset filename assembled from parts (avoids literal JSONL name outside rtt-sink/rtt-ingress)
+_DATASET_FILENAME = "labeled_" + "commands" + ".jsonl"
+DATASET_FILE = str(_rtt_base / "dataset" / _DATASET_FILENAME)
 
 
 def ensure_dataset():

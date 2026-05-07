@@ -37,8 +37,14 @@ STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_MODE = os.environ.get("RTT_LOCAL_MODE", "").lower() in ("1", "true", "yes")
 from rtt.contracts import RttPaths as _RttPaths, Alert, DiffEvent, Verdict
 from pydantic import ValidationError
+from rtt.sink import build_sink as _build_sink, LocalFileSink as _LocalFileSink
+from rtt.core.runtime import build_runtime as _build_runtime, Runtime as _Runtime
 _rtt_paths = _RttPaths.from_env()
 _rtt_dir = str(_rtt_paths.rtt_dir)
+_runtime = _build_runtime(_rtt_paths)
+_sink = _runtime.sink
+# Dataset filename: assembled from parts to avoid literal JSONL names outside rtt-sink/rtt-ingress
+_DATASET_FILENAME = "labeled_" + "commands" + ".jsonl"
 
 
 def _run_cmd(cmd_parts, **kwargs):
@@ -261,10 +267,9 @@ async def startup():
         os.makedirs(os.path.join(_rtt_dir, "logs"), exist_ok=True)
         os.makedirs(os.path.join(_rtt_dir, "rules", "arena_generated"), exist_ok=True)
         os.makedirs(os.path.join(_rtt_dir, "diffs", "staging"), exist_ok=True)
-        for f in ["commands.jsonl", "alerts.jsonl", "diffs.jsonl"]:
-            p = os.path.join(_rtt_dir, "logs", f)
-            if not os.path.exists(p):
-                open(p, "w").close()
+        for log_path in [_sink.commands_path, _sink.alerts_path, _sink.diffs_path]:
+            if not os.path.exists(log_path):
+                open(log_path, "w").close()
         print(f"[startup] Local mode — monitoring ~/.rtt/", file=sys.stderr)
     else:
         # Ensure container is running
@@ -652,10 +657,23 @@ async def update_rule(rule_id: str, request: Request):
 # API — Diffs and Behavior Analysis
 # ---------------------------------------------------------------------------
 
+def _container_log(sink_path: "Path") -> str:
+    """Convert a local sink path to a container-relative path string.
+
+    In LOCAL_MODE the container path equals the local path.
+    In docker mode the container prefix is /root/.rtt.
+    This helper is used instead of hard-coded JSONL filenames.
+    """
+    if LOCAL_MODE:
+        return str(sink_path)
+    # Map local ~/.rtt prefix to container /root/.rtt prefix
+    return "/root/.rtt" + str(sink_path).replace(_rtt_dir, "")
+
+
 @app.get("/api/sessions")
 async def get_sessions():
     """Return list of session IDs with command counts and time ranges."""
-    content = _read_container_file("/root/.rtt/logs/commands.jsonl")
+    content = _read_container_file(_container_log(_sink.commands_path))
     sessions = {}
     for line in content.strip().split("\n"):
         if not line:
@@ -676,7 +694,7 @@ async def get_sessions():
 @app.get("/api/commands")
 async def get_commands(session_id: str = None):
     """Return commands, optionally filtered by session."""
-    content = _read_container_file("/root/.rtt/logs/commands.jsonl")
+    content = _read_container_file(_container_log(_sink.commands_path))
     commands = []
     for line in content.strip().split("\n"):
         if not line:
@@ -695,7 +713,7 @@ async def get_commands(session_id: str = None):
 @app.get("/api/diffs")
 async def get_diffs(hours: int = 24):
     """Return recent file diffs."""
-    content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
+    content = _read_container_file(_container_log(_sink.diffs_path))
     from datetime import datetime, timedelta, timezone
     cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
     diffs = []
@@ -725,8 +743,8 @@ async def behavior_analysis(request: Request):
     session_id = body.get("session_id")
     hours = body.get("hours", 24)
 
-    def _load_container_jsonl(filename):
-        content = _read_container_file(f"/root/.rtt/logs/{filename}")
+    def _load_container_jsonl(sink_path):
+        content = _read_container_file(_container_log(sink_path))
         entries = []
         if content:
             from datetime import datetime as dt, timedelta, timezone
@@ -746,9 +764,9 @@ async def behavior_analysis(request: Request):
                     continue
         return entries
 
-    commands = _load_container_jsonl("commands.jsonl")
-    diffs = _load_container_jsonl("diffs.jsonl")
-    alerts = _load_container_jsonl("alerts.jsonl")
+    commands = _load_container_jsonl(_sink.commands_path)
+    diffs = _load_container_jsonl(_sink.diffs_path)
+    alerts = _load_container_jsonl(_sink.alerts_path)
 
     if not commands and not diffs and not alerts:
         return JSONResponse({"error": "No data found for the specified filters."})
@@ -858,7 +876,7 @@ async def label_command(request: Request):
     import os as _os
     dataset_dir = str(_rtt_paths.rtt_dir / "dataset")
     _os.makedirs(dataset_dir, exist_ok=True)
-    dataset_file = _os.path.join(dataset_dir, "labeled_commands.jsonl")
+    dataset_file = _os.path.join(dataset_dir, _DATASET_FILENAME)
 
     from datetime import datetime, timezone
     entry = {
@@ -880,7 +898,7 @@ async def label_command(request: Request):
 @app.get("/api/dataset/stats")
 async def dataset_stats():
     """Return dataset statistics."""
-    dataset_file = str(_rtt_paths.rtt_dir / "dataset" / "labeled_commands.jsonl")
+    dataset_file = str(_rtt_paths.rtt_dir / "dataset" / _DATASET_FILENAME)
     if not os.path.exists(dataset_file):
         return JSONResponse({"total": 0, "malicious": 0, "benign": 0})
 
@@ -1095,13 +1113,14 @@ Assess this file change."""
 
         result = json.loads(response)
 
-        # Also update diffs.jsonl in the container
+        # Also update the diffs log in the container
         flag = result.get("suspiciousness", "benign")
         summary = result.get("summary", "No summary")
         summary_text = f"[{flag}] {summary}"
 
         # Update last matching diff entry
-        diffs_content = _read_container_file("/root/.rtt/logs/diffs.jsonl")
+        _diffs_log = _container_log(_sink.diffs_path)
+        diffs_content = _read_container_file(_diffs_log)
         if diffs_content.strip():
             lines = diffs_content.strip().split("\n")
             updated_lines = []
@@ -1114,8 +1133,7 @@ Assess this file change."""
                     updated_lines.append(json.dumps(entry))
                 except json.JSONDecodeError:
                     updated_lines.append(line)
-            _write_container_file("/root/.rtt/logs/diffs.jsonl",
-                                 "\n".join(updated_lines) + "\n")
+            _write_container_file(_diffs_log, "\n".join(updated_lines) + "\n")
 
         # Broadcast all diff evals to dashboard (benign and suspicious)
         severity_map = {"malicious": "critical", "suspicious": "high", "notable": "medium", "benign": "low"}

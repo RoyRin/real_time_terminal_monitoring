@@ -3,7 +3,7 @@
 
 Called by rtt_hook.sh in the background after a diff is captured.
 Reads the last diff entry, recent commands for context, calls LLM,
-updates diffs.jsonl with the summary, and warns the user if suspicious.
+updates the diffs log with the summary, and warns the user if suspicious.
 
 Usage (called by hook, not directly):
     rtt_diff_eval.py --tty /dev/pts/0
@@ -21,9 +21,11 @@ from pathlib import Path
 
 from rtt.contracts.config import RttPaths as _RttPaths
 from rtt.diff.prompts import DIFF_EVAL_SYSTEM_PROMPT
+from rtt.sink import build_sink as _build_sink
 _paths = _RttPaths.from_env()
-COMMANDS_LOG = str(_paths.commands_log)
-DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
+_sink = _build_sink(_paths)
+COMMANDS_LOG = str(_sink.commands_path)
+DIFFS_LOG = str(_sink.diffs_path)
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 SYSTEM_PROMPT = DIFF_EVAL_SYSTEM_PROMPT
@@ -63,7 +65,7 @@ def load_last_diff():
 
 
 def update_last_diff_summary(summary_text):
-    """Update the diff_summary of the last entry in diffs.jsonl."""
+    """Update the diff_summary of the last entry in the diffs log."""
     if not os.path.exists(DIFFS_LOG):
         return
     entries = []
@@ -173,7 +175,7 @@ Assess this file change."""
     summary = result.get("summary", "No summary")
     summary_text = f"[{flag}] {summary}"
 
-    # Update diffs.jsonl
+    # Update the diffs log
     update_last_diff_summary(summary_text)
 
     # Warn user if suspicious

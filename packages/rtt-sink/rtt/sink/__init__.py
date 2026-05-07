@@ -80,6 +80,25 @@ class LocalFileSink:
         self._paths = paths
 
     # ------------------------------------------------------------------
+    # Path properties (use these outside rtt-sink to avoid hard-coded filenames)
+    # ------------------------------------------------------------------
+
+    @property
+    def commands_path(self) -> Path:
+        """Return the Path for commands_log (same as RttPaths.commands_log)."""
+        return self._paths.commands_log
+
+    @property
+    def alerts_path(self) -> Path:
+        """Return the Path for alerts_log (same as RttPaths.alerts_log)."""
+        return self._paths.alerts_log
+
+    @property
+    def diffs_path(self) -> Path:
+        """Return the Path for the diffs log file."""
+        return self._paths.logs_dir / "diffs.jsonl"
+
+    # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
 

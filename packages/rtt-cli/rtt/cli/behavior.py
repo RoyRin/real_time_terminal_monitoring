@@ -19,11 +19,13 @@ from pathlib import Path
 from rtt.llm import anthropic_completion
 
 from rtt.contracts.config import RttPaths as _RttPaths
+from rtt.sink import build_sink as _build_sink
 _paths = _RttPaths.from_env()
+_sink = _build_sink(_paths)
 _rtt_base = _paths.rtt_dir
-COMMANDS_LOG = str(_paths.commands_log)
-DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
-ALERTS_LOG = str(_paths.alerts_log)
+COMMANDS_LOG = str(_sink.commands_path)
+DIFFS_LOG = str(_sink.diffs_path)
+ALERTS_LOG = str(_sink.alerts_path)
 REPORTS_DIR = str(_rtt_base / "reports")
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
