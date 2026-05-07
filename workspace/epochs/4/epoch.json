@@ -1,0 +1,35 @@
+{
+  "epoch": 4,
+  "story": {"id": 4, "result": "passed"},
+  "metrics": {
+    "stories_passed": 4,
+    "stories_total": 8,
+    "acceptance_criteria_passed": 4,
+    "acceptance_criteria_total": 4,
+    "test_passed": 21,
+    "test_skipped": 18,
+    "test_xfailed": 11,
+    "test_xpassed": 4
+  },
+  "learnings": [
+    "PROJECT_ROOT and SECRETS_DIR added to packages/rtt-contracts/rtt/contracts/config.py as module-level constants using RTT_PROJECT_ROOT env var with Path.cwd() fallback.",
+    "rtt-utils/__init__.py updated to re-export SECRETS_DIR from rtt.contracts.config — llm_api.py continues working via 'from . import SECRETS_DIR'.",
+    "Hatchling editable install: packages = ['rtt/<subname>'] was wrong — hatchling was adding packages/rtt-name/rtt/<subname> to sys.path instead of packages/rtt-name. Fix: packages = ['rtt'] adds the correct parent directory. This required updating all 7 package pyproject.toml files.",
+    "Test suite remained stable at 21 passed, 18 skipped, 11 xfailed, 4 xpassed — no regressions.",
+    "Commit hash: f2750c9"
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 5,
+  "commit": "f2750c9",
+  "notes_for_next_epoch": [
+    "Story 5: Wire all 9 console scripts in packages/rtt-cli/pyproject.toml [project.scripts].",
+    "Scripts: rtt-evaluate, rtt-analyze, rtt-search, rtt-benchmark, rtt-behavior, rtt-dataset, rtt-summarize-diffs, rtt-arena, rtt-pipeline.",
+    "Check where these entry points are currently defined (root pyproject.toml likely still has them from pre-restructure).",
+    "After wiring, uv sync installs scripts into .venv/bin/. Verify with 'for s in ...; do which $s; done'.",
+    "Also need: uv run pytest tests/ exits 0 AND make test-baseline exits 0.",
+    "rtt-cli should declare all package deps it needs: rtt-contracts, rtt-core, rtt-utils, rtt-arena, rtt-diff.",
+    "IMPORTANT: packages/rtt-cli/pyproject.toml currently has packages = ['rtt'] (updated in Story 4 for hatchling). Verify this is correct.",
+    "The key risk: console scripts may import from multiple packages — verify imports actually resolve after uv sync."
+  ]
+}

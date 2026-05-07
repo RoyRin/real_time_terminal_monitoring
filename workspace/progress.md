@@ -374,3 +374,27 @@ Moved all source files from `rtt/` and `web/` to the new monorepo layout (`packa
 
 ### Dead Ends
 None.
+
+---
+## Epoch 4 - 2026-05-07
+
+### Summary
+Migrated PROJECT_ROOT and SECRETS_DIR from old rtt/__init__.py to packages/rtt-contracts/rtt/contracts/config.py. Updated rtt-utils to re-export SECRETS_DIR from the canonical location.
+
+### Story: 4 - Migrate PROJECT_ROOT/SECRETS_DIR and update all callers
+- **Result**: PASSED
+- **Approach**: Added two module-level constants to config.py using RTT_PROJECT_ROOT env var fallback. Updated rtt-utils/__init__.py to re-export from contracts.
+- **Side fix**: All package pyproject.toml files updated from `packages = ["rtt/<subname>"]` to `packages = ["rtt"]` to fix hatchling editable install path resolution.
+- **Commit**: f2750c9
+
+### Metrics
+- Stories: 4/8 complete (50%)
+- Test suite: 21 passed, 18 skipped, 11 xfailed, 4 xpassed (no regression)
+
+### Learnings
+- Hatchling editable install bug: `packages = ["rtt/<name>"]` adds the subdir to sys.path, not the parent. Use `packages = ["rtt"]` so sys.path gets `packages/rtt-<name>/` and namespace resolution works.
+- rtt-utils/__init__.py can safely re-export SECRETS_DIR from rtt.contracts.config; llm_api.py uses `from . import SECRETS_DIR` which continues to work.
+
+### Dead Ends
+None.
+---

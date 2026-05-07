@@ -68,7 +68,8 @@
       "id": 4,
       "title": "Migrate PROJECT_ROOT/SECRETS_DIR and update all callers",
       "description": "Add PROJECT_ROOT and SECRETS_DIR as module-level constants to packages/rtt-contracts/rtt/contracts/config.py. Update ALL callers to import from rtt.contracts.config. Verify no caller still imports from rtt directly.",
-      "passes": false,
+      "passes": true,
+      "passed_epoch": 4,
       "depends_on": [3],
       "expected_impact": {
         "priority": "P0",
@@ -157,6 +158,6 @@
       ]
     }
   ],
-  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). 3/8 stories done.",
-  "peak": "3/8 stories passed at epoch 3"
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done.",
+  "peak": "4/8 stories passed at epoch 4"
 }
