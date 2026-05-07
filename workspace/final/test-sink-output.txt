@@ -1,0 +1,36 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 26 items
+
+tests/sink/test_http_sink_retries.py::test_5xx_retries_3_times_then_drops PASSED [  3%]
+tests/sink/test_http_sink_retries.py::test_5xx_then_200_succeeds_no_drop PASSED [  7%]
+tests/sink/test_http_sink_retries.py::test_immediate_200_no_retry PASSED [ 11%]
+tests/sink/test_http_sink_retries.py::test_4xx_not_retried PASSED        [ 15%]
+tests/sink/test_http_sink_retries.py::test_network_error_retries_and_drops PASSED [ 19%]
+tests/sink/test_http_sink_retries.py::test_write_command_posts_to_events_endpoint PASSED [ 23%]
+tests/sink/test_http_sink_retries.py::test_model_dump_json_used_not_hand_rolled PASSED [ 26%]
+tests/sink/test_local_file_sink.py::test_write_read_alert_roundtrip PASSED [ 30%]
+tests/sink/test_local_file_sink.py::test_multiple_alerts_preserved_in_order PASSED [ 34%]
+tests/sink/test_local_file_sink.py::test_empty_file_returns_empty_iterator PASSED [ 38%]
+tests/sink/test_local_file_sink.py::test_nonexistent_file_returns_empty_iterator PASSED [ 42%]
+tests/sink/test_local_file_sink.py::test_read_alerts_since_filter PASSED [ 46%]
+tests/sink/test_local_file_sink.py::test_write_read_command_roundtrip PASSED [ 50%]
+tests/sink/test_local_file_sink.py::test_read_commands_session_filter PASSED [ 53%]
+tests/sink/test_local_file_sink.py::test_read_commands_limit PASSED      [ 57%]
+tests/sink/test_local_file_sink.py::test_read_commands_nonexistent_returns_empty PASSED [ 61%]
+tests/sink/test_local_file_sink.py::test_write_read_diff_roundtrip PASSED [ 65%]
+tests/sink/test_local_file_sink.py::test_read_diffs_nonexistent_returns_empty PASSED [ 69%]
+tests/sink/test_local_file_sink.py::test_build_sink_returns_local_file_sink_without_url PASSED [ 73%]
+tests/sink/test_local_file_sink.py::test_build_sink_returns_http_sink_with_url PASSED [ 76%]
+tests/sink/test_validation_rejects_malformed.py::test_malformed_json_line_skipped_and_counter_incremented PASSED [ 80%]
+tests/sink/test_validation_rejects_malformed.py::test_valid_json_but_schema_violation_skipped PASSED [ 84%]
+tests/sink/test_validation_rejects_malformed.py::test_multiple_malformed_lines_each_increment_counter PASSED [ 88%]
+tests/sink/test_validation_rejects_malformed.py::test_empty_lines_not_counted_as_malformed PASSED [ 92%]
+tests/sink/test_validation_rejects_malformed.py::test_all_malformed_returns_empty_iterator PASSED [ 96%]
+tests/sink/test_validation_rejects_malformed.py::test_truncated_line_skipped PASSED [100%]
+
+============================== 26 passed in 0.20s ==============================
