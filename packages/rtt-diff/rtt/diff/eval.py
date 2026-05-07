@@ -143,7 +143,7 @@ Lines added: {diff_entry.get('diff_lines_added', 0)}, removed: {diff_entry.get('
 Assess this file change."""
 
     try:
-        from rtt.utils.llm_api import anthropic_completion
+        from rtt.llm import anthropic_completion
 
         response = anthropic_completion(
             prompt=prompt,

@@ -9,14 +9,14 @@ requires-python = ">=3.10"
 dependencies = [
     "rtt-contracts",
     "rtt-core",
-    "rtt-utils",
+    "rtt-llm",
     "pyyaml>=6.0",
 ]
 
 [tool.uv.sources]
 rtt-contracts = { workspace = true }
 rtt-core = { workspace = true }
-rtt-utils = { workspace = true }
+rtt-llm = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["rtt"]

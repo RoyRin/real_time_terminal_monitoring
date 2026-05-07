@@ -815,7 +815,7 @@ Be calibrated: normal git/docker/python workflows score 0-10. \
 Only suggest rules for patterns that genuinely warrant monitoring."""
 
     try:
-        from rtt.utils.llm_api import anthropic_completion
+        from rtt.llm import anthropic_completion
         response = anthropic_completion(
             prompt=prompt,
             model="claude-sonnet-4-5-20250929",
@@ -1005,7 +1005,7 @@ Respond with JSON:
 }}"""
 
     try:
-        from rtt.utils.llm_api import anthropic_completion
+        from rtt.llm import anthropic_completion
 
         system = (
             "You are a detection rule engineer for a DEFENSIVE terminal monitoring system. "
@@ -1081,7 +1081,7 @@ Command: {cmd}
 Assess this file change."""
 
     try:
-        from rtt.utils.llm_api import anthropic_completion
+        from rtt.llm import anthropic_completion
 
         loop = asyncio.get_event_loop()
         response = await loop.run_in_executor(None, lambda: anthropic_completion(
@@ -1210,7 +1210,7 @@ async def chat_rule_builder(request: Request):
         prompt = f"{last_user_msg}{rules_context}"
 
     try:
-        from rtt.utils.llm_api import anthropic_completion
+        from rtt.llm import anthropic_completion
 
         response = anthropic_completion(
             prompt=prompt,

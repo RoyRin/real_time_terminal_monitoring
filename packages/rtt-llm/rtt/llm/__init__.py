@@ -1,12 +1,33 @@
-"""LLM API utilities for Anthropic and OpenAI."""
+"""LLM API adapters for RTT. Single home for all provider wrappers."""
 
 import os
 import time
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 import json
-from .api_cost_tracker import log_api_spending
+from ._cost_tracker import log_api_spending, log_batch_spending
 import anthropic
+
+__all__ = [
+    "anthropic_completion",
+    "anthropic_continue",
+    "anthropic_messages",
+    "anthropic_stream",
+    "anthropic_batch_submit_and_wait",
+    "openai_completion",
+    "openai_messages",
+    "openai_stream",
+    "openrouter_completion",
+    "openrouter_messages",
+    "get_anthropic_key",
+    "get_anthropic_low_prio_key",
+    "get_openai_key",
+    "get_openrouter_key",
+    "check_api_keys",
+    "get_available_models",
+    "openai_models",
+    "anthropic_models",
+]
 
 openai_models = [
     "gpt-5-2025-08-07"
@@ -35,7 +56,7 @@ anthropic_models = [
 
 def _get_secrets_dir() -> Path:
     """Get the SECRETS directory path."""
-    from . import SECRETS_DIR
+    from rtt.contracts.config import SECRETS_DIR
     return SECRETS_DIR
 
 
@@ -113,7 +134,7 @@ def anthropic_completion(
         prefill: Optional[str] = None,
         **kwargs) -> str:
     """Call Anthropic API for text completion.
-    
+
     Args:
         prompt: The user prompt
         model: Model to use
@@ -123,7 +144,7 @@ def anthropic_completion(
         system: System prompt
         prefill: Optional assistant message prefill to guide response format
         **kwargs: Additional parameters
-    
+
     Returns:
         The model's response text (including prefill if provided)
     """
@@ -475,7 +496,7 @@ def anthropic_messages(
         prefill: Optional[str] = None,
         **kwargs) -> str:
     """Call Anthropic API with message format.
-    
+
     Args:
         messages: List of message dictionaries with 'role' and 'content'
         model: Model to use
@@ -485,7 +506,7 @@ def anthropic_messages(
         system: System prompt
         prefill: Optional assistant message prefill to guide response format
         **kwargs: Additional parameters
-        
+
     Returns:
         The model's response text (including prefill if provided)
     """
@@ -576,11 +597,12 @@ def openai_messages(messages: List[Dict[str, str]],
 
     # Track spending
     if hasattr(response, 'usage'):
+        prompt_text = ' '.join([m.get('content', '') for m in messages])
         log_api_spending(provider='openai',
                          model=model,
                          input_tokens=response.usage.prompt_tokens,
                          output_tokens=response.usage.completion_tokens,
-                         prompt=prompt,
+                         prompt=prompt_text[:1000],
                          response=response.choices[0].message.content)
 
     return response.choices[0].message.content
@@ -677,7 +699,6 @@ def anthropic_batch_submit_and_wait(
         Dict mapping custom_id -> response text
     """
     import time
-    from .api_cost_tracker import log_batch_spending
 
     if not requests:
         return {}

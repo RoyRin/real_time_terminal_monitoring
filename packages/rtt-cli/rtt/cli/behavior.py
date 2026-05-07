@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-from rtt.utils.llm_api import anthropic_completion
+from rtt.llm import anthropic_completion
 
 from rtt.contracts.config import RttPaths as _RttPaths
 _paths = _RttPaths.from_env()

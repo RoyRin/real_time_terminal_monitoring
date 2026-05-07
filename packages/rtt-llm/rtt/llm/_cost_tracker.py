@@ -180,8 +180,8 @@ OPENAI_PRICING = {
 def get_project_root() -> Path:
     """Get the project root directory."""
     current = Path(__file__).resolve()
-    # Go up two levels from utils/api_cost_tracker.py to project root
-    return current.parent.parent
+    # Go up four levels from llm/_cost_tracker.py to project root
+    return current.parent.parent.parent.parent
 
 
 SPENDING_LOG_DIR = get_project_root() / "SPEND"
@@ -211,7 +211,7 @@ def log_api_spending(provider: str,
                      response: str = "",
                      log_file: Optional[Path] = None):
     """Log API spending to CSV file.
-    
+
     Args:
         provider: 'openai' or 'anthropic'
         model: Model name
@@ -220,7 +220,7 @@ def log_api_spending(provider: str,
         prompt: The prompt sent (optional)
         response: The response received (optional)
         log_file: Custom log file path (optional)
-    
+
     Returns:
         Total cost for this API call
     """
@@ -276,10 +276,10 @@ def log_api_spending(provider: str,
 
 def get_total_spending(log_file: Optional[Path] = None) -> dict:
     """Get total spending from the log file.
-    
+
     Args:
         log_file: Path to log file. If None, uses combined log.
-    
+
     Returns:
         Dictionary with spending statistics
     """
@@ -353,80 +353,6 @@ def get_total_spending(log_file: Optional[Path] = None) -> dict:
     }
 
 
-def print_spending_summary(log_file: Optional[Path] = None):
-    """Print a formatted summary of API spending.
-    
-    Args:
-        log_file: Path to log file. If None, uses combined log.
-    """
-    spending = get_total_spending(log_file)
-
-    print("\n" + "=" * 70)
-    print("API SPENDING SUMMARY")
-    print("=" * 70)
-
-    if spending['total'] == 0:
-        print("No API calls logged yet.")
-        return
-
-    print(f"\n💰 TOTAL SPENDING: ${spending['total']:.2f}")
-    print(
-        f"📝 Total Tokens: {spending['total_input_tokens']:,} input, {spending['total_output_tokens']:,} output"
-    )
-
-    # By provider
-    if spending['by_provider']:
-        print("\n🏢 BREAKDOWN BY PROVIDER:")
-        print("-" * 70)
-
-        for provider, stats in sorted(spending['by_provider'].items()):
-            print(f"\n{provider.upper()}:")
-            print(f"  💰 Cost: ${stats['cost']:.2f}")
-            print(f"  📞 API Calls: {stats['calls']:,}")
-            print(f"  📥 Input Tokens: {stats['input_tokens']:,}")
-            print(f"  📤 Output Tokens: {stats['output_tokens']:,}")
-
-            if stats['calls'] > 0:
-                avg_cost = stats['cost'] / stats['calls']
-                avg_input = stats['input_tokens'] / stats['calls']
-                avg_output = stats['output_tokens'] / stats['calls']
-                print(
-                    f"  📊 Averages per call: ${avg_cost:.4f}, {avg_input:.0f} in, {avg_output:.0f} out"
-                )
-
-    # By model
-    if spending['by_model']:
-        print("\n🤖 BREAKDOWN BY MODEL:")
-        print("-" * 70)
-
-        # Sort by cost descending
-        sorted_models = sorted(spending['by_model'].items(),
-                               key=lambda x: x[1]['cost'],
-                               reverse=True)
-
-        for model, stats in sorted_models[:10]:  # Show top 10 models
-            print(f"\n{model} ({stats.get('provider', 'unknown')}):")
-            print(f"  💰 Cost: ${stats['cost']:.2f}")
-            print(f"  📞 API Calls: {stats['calls']:,}")
-            print(f"  📥 Input Tokens: {stats['input_tokens']:,}")
-            print(f"  📤 Output Tokens: {stats['output_tokens']:,}")
-
-            if stats['calls'] > 0:
-                avg_cost = stats['cost'] / stats['calls']
-                avg_input = stats['input_tokens'] / stats['calls']
-                avg_output = stats['output_tokens'] / stats['calls']
-                print(
-                    f"  📊 Averages per call: ${avg_cost:.4f}, {avg_input:.0f} in, {avg_output:.0f} out"
-                )
-
-    print("\n" + "=" * 70)
-    if log_file:
-        print(f"Log file: {log_file}")
-    else:
-        print(f"Log directory: {SPENDING_LOG_DIR}")
-    print("=" * 70)
-
-
 def log_batch_spending(model: str,
                        batch_results: list,
                        description: str = "batch") -> float:
@@ -494,13 +420,13 @@ def log_batch_spending(model: str,
 def estimate_cost(provider: str, model: str, input_tokens: int,
                   output_tokens: int) -> float:
     """Estimate cost for a given number of tokens without logging.
-    
+
     Args:
         provider: 'openai' or 'anthropic'
         model: Model name
         input_tokens: Number of input tokens
         output_tokens: Number of output tokens
-    
+
     Returns:
         Estimated cost in dollars
     """
@@ -513,12 +439,3 @@ def estimate_cost(provider: str, model: str, input_tokens: int,
     output_cost = (output_tokens / 1_000_000) * pricing["output"]
 
     return input_cost + output_cost
-
-
-if __name__ == "__main__":
-    # Example usage and testing
-    print("API Cost Tracker initialized")
-    print(f"Spending logs will be saved to: {SPENDING_LOG_DIR}")
-
-    # Print current spending summary
-    print_spending_summary()

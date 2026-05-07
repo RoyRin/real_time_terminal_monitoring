@@ -3,12 +3,16 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rtt-utils"
+name = "rtt-llm"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
     "anthropic>=0.39.0",
+    "rtt-contracts",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["rtt"]
+
+[tool.uv.sources]
+rtt-contracts = { workspace = true }
