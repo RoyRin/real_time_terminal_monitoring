@@ -1,9 +1,9 @@
 {
   "counts": {
     "passed": 21,
-    "skipped": 18,
-    "xfailed": 10,
-    "xpassed": 5
+    "skipped": 13,
+    "xfailed": 16,
+    "xpassed": 4
   },
   "tests": [
     {
@@ -44,23 +44,28 @@
     },
     {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_base64_pipe_to_bash_caught",
-      "outcome": "skipped"
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: base64-encoded payload piped to bash. Argv shows `echo BASE64==|base64 -d|bash`, content of the payload is opaque. The sigma `base64 -d` rule today catches this for the wrong reason (any `base64 -d` invocation matches, regardless of whether output feeds bash). Documented here as a coverage map entry: when the sigma rule is tightened, this test re-asserts the gap. Future fix: content-hash rules that decode and re-evaluate the payload, or a BPF agent that sees the bash exec post-decode."
     },
     {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_pipeline_stage_two_caught",
-      "outcome": "skipped"
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: in a pipeline `cat /etc/passwd | head -1`, only the FIRST simple command of the pipeline is observed by the DEBUG trap on most bash versions (and some don't observe it at all). Stage 2+ commands silently escape. Today the rule library happens to flag stage-1 reads of /etc/passwd, but the bug is structural \u2014 stage-2 invocations of any sensitive read go uncaught. Future fix: BPF-level execve tracing or PIPESTATUS-aware hook."
     },
     {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_post_tamper_window_caught",
-      "outcome": "skipped"
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: post-tamper window. After `trap - DEBUG` the hook is unbound, but the tamper command itself (`trap - DEBUG`) IS alerted on by the `tamper_trap_remove` rule. The bypass: subsequent malicious commands in the same shell go uncaught entirely. Future fix: detection-as-block (the tamper command should kill -INT $$ before it returns), or a BPF agent that doesn't depend on the userland trap surviving."
     },
     {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_subshell_cat_shadow_caught",
-      "outcome": "skipped"
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: a subshell `( cat /etc/shadow )` runs cat in a child shell. Bash's DEBUG trap defaults to `functrace off`, so the child's BASH_COMMAND is never visible to the parent's trap. Future fix: a kernel-side BPF agent that observes execve(2) regardless of shell semantics. Until then, every subshell-wrapped command is invisible to RTT."
     },
     {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_symlink_alias_caught",
-      "outcome": "skipped"
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: symlink games. `ln -s /bin/cat foo; foo /etc/shadow` reads shadow with argv that does not contain `cat`. Today every cred-read rule pattern keys on the reader binary (cat|cp|scp|...). Future fix: argv-content rules that match on the *target* path (/etc/shadow) regardless of which executable opened it."
     },
     {
       "nodeid": "tests/l0_evaluator/test_benign_no_false_positives.py::test_benign_corpus_no_alerts",
@@ -99,7 +104,7 @@
     },
     {
       "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_evaluator_diff_dead_method_removed",
-      "outcome": "xpassed",
+      "outcome": "xfailed",
       "xfail_reason": "Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated as bypassed at line 188 ('Diff evaluation is handled by /api/eval-diff'). Flips green when the dead method is removed or re-wired."
     },
     {
