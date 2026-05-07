@@ -3,7 +3,7 @@
     "passed": 21,
     "skipped": 13,
     "xfailed": 16,
-    "xpassed": 4
+    "xpassed": 7
   },
   "tests": [
     {
@@ -201,6 +201,11 @@
       "xfail_reason": "TODO(evaluator-core): `evaluate(cmd)` does I/O \u2014 load_rules() reads YAML files, get_recent_commands() reads commands.jsonl. For testability and for embedding the evaluator into different runtimes (server, BPF userland) the core must be pure: `evaluator_core.evaluate(cmd, rules, recent_commands) -> alerts`. Flips green when rtt.contracts (or rtt.evaluator_core) ships a pure function and rtt.evaluate.evaluate becomes a thin loader wrapper."
     },
     {
+      "nodeid": "tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before."
+    },
+    {
       "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_committed_ingress_corpus_matches_schema",
       "outcome": "passed"
     },
@@ -212,6 +217,16 @@
       "nodeid": "tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts",
       "outcome": "xpassed",
       "xfail_reason": "TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(pep420-namespace): verifies the monorepo PEP 420 namespace package is correctly assembled \u2014 each rtt.<name> must resolve into packages/rtt-<name>/rtt/<name> and no rtt/__init__.py may exist inside a namespace directory.  Flips green once the monorepo restructure lands and all packages are editable-installed."
     },
     {
       "nodeid": "tests/refactor_invariants/test_refactor_differential.py::test_golden_matches",
