@@ -243,3 +243,31 @@ Created rtt-ingress package (Tier 1) with BashHookIngress, BpfRingbufIngress stu
 None in this epoch.
 
 ---
+
+---
+## Epoch 3 - 2026-05-07
+
+### Summary
+Extracted rtt-llm package from rtt-utils. Migrated all 10 callers. Deleted rtt-utils entirely. Fixed PEP 420 SUBPACKAGES list regression.
+
+### Story: 3 - rtt-llm package + migration + rtt-utils fate
+- **Result**: PASSED
+- **Approach**: Created packages/rtt-llm/ with pyproject.toml + CLAUDE.md + rtt/llm/__init__.py containing all public symbols from llm_api.py. Moved api_cost_tracker.py to rtt/llm/_cost_tracker.py (private dep). Migrated 7 files (10 import sites) from `from rtt.utils.llm_api import X` → `from rtt.llm import X`. Deleted rtt-utils entirely (empty after extraction). Updated SUBPACKAGES list in test_pep420_namespace_intact.py to reflect new package set.
+- **Artifacts**: packages/rtt-llm/rtt/llm/__init__.py, packages/rtt-llm/pyproject.toml, packages/rtt-llm/CLAUDE.md, packages/rtt-llm/rtt/llm/_cost_tracker.py (was api_cost_tracker.py). Modified: 7 caller files, tests/refactor_invariants/test_pep420_namespace_intact.py. Removed: packages/rtt-utils/ entirely.
+
+### Metrics
+- Stories: 3/5 complete
+- Tests: 59 passed, 19 skipped, 10 xfailed, 11 xpassed, 3 errors (pre-existing)
+- pyproject.toml count: 8 (+rtt-llm, -rtt-utils = net 8)
+- Old imports: 0 (from rtt.utils.llm_api)
+- New imports: 10 (from rtt.llm across 7 files)
+
+### Learnings
+- SUBPACKAGES list in test_pep420_namespace_intact.py must be updated when packages are added/removed
+- api_cost_tracker.py was private dep of llm_api.py — move alongside, don't leave zombie in rtt-utils
+- rtt-utils fate: deterministic rule applied, deleted entirely
+
+### Dead Ends
+None in this epoch.
+
+---

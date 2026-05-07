@@ -1,18 +1,18 @@
 {
-  "epoch": 2,
+  "epoch": 3,
   "status": "completed",
   "goal": "RTT — Sink + Ingress + LLM Adapters (PR-B of two)",
   "active_prd": "prd-001",
   "prds": {
     "prd-001": {
       "status": "active",
-      "stories_passed": [1, 2],
+      "stories_passed": [1, 2, 3],
       "epochs_active": [1, null],
-      "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts, 26 new tests, 7 xpasses. Story 2 passed (ep2): rtt-ingress, 11 new tests, 4 new xpasses (ingress factory dispatches xpass).",
-      "peak": "2/5 stories complete at epoch 2"
+      "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts, 26 new tests, 7 xpasses. Story 2 passed (ep2): rtt-ingress, 11 new tests, 4 new xpasses (ingress factory). Story 3 passed (ep3): rtt-llm extracted, rtt-utils deleted, 10 callers migrated, 59p/19s/10x/11xp baseline maintained.",
+      "peak": "3/5 stories complete at epoch 3"
     }
   },
-  "current_story": 3,
+  "current_story": 4,
   "stuck_count": 0,
   "history": [
     {
@@ -25,6 +25,12 @@
       "epoch": 2,
       "action": "continued",
       "story": 2,
+      "result": "passed"
+    },
+    {
+      "epoch": 3,
+      "action": "continued",
+      "story": 3,
       "result": "passed"
     }
   ],
@@ -39,21 +45,26 @@
     "BashHookIngress dispatches per-file: commands.jsonl -> CommandEvent, diffs.jsonl -> DiffEvent (no 'kind' discriminator field needed)",
     "BpfRingbufIngress.stream_events() uses async generator pattern (yield after raise) to satisfy AsyncIterator Protocol while still raising NotImplementedError on iteration",
     "Factory xfail tests immediately become xpass once the package is installed — expected behavior",
-    "pytest.ini takes precedence over pyproject.toml pytest config — testpaths in pytest.ini covers all test dirs"
+    "pytest.ini takes precedence over pyproject.toml pytest config — testpaths in pytest.ini covers all test dirs",
+    "PEP 420 test_pep420_subpackage_locations SUBPACKAGES list must be updated when packages are added/removed — it hardcodes expected package names and will regress from xpass to xfail if the package list changes without updating the test",
+    "api_cost_tracker.py moved alongside llm_api.py to rtt-llm/_cost_tracker.py (private dependency). rtt-utils deleted entirely after extraction.",
+    "rtt-llm has 10 import sites across 7 files — all callers use only 'from rtt.llm import anthropic_completion'. Migration is simple string replacement.",
+    "After package deletions and additions, update import_baseline.txt — test_imports_match_baseline will catch any drift"
   ],
   "dead_ends": [],
   "next": {
     "action": "CONTINUE",
-    "story": 3,
+    "story": 4,
     "notes": [
-      "Story 3: rtt-llm package + migrate all callers + handle rtt-utils fate. Independent of sink/ingress (depends_on: []).",
-      "Create packages/rtt-llm/ re-exporting public surface from rtt.utils.llm_api: anthropic_completion, get_anthropic_key, get_openai_key, get_openrouter_key, etc.",
-      "Migrate ALL callers to 'from rtt.llm import ...'. Check: grep -rn 'from rtt.utils.llm_api|from rtt.utils import llm_api' packages services => must return zero after migration.",
-      "Delete rtt-utils/rtt/utils/llm_api.py after migration.",
-      "Deterministic rtt-utils fate: find packages/rtt-utils/rtt/utils -name '*.py' -not -name '__init__.py' | head. If empty -> delete entire rtt-utils package and remove from root pyproject.toml. If non-empty -> retain and document remaining modules.",
-      "Update tests/fixtures/import_baseline.txt: add rtt.llm, remove rtt.utils.llm_api.",
-      "Create packages/rtt-llm/CLAUDE.md.",
-      "Key proof: grep -rn 'from rtt.utils.llm_api' packages services -> zero matches."
+      "Story 4: Composition root + eliminate direct JSONL access. Depends on stories 1, 2, 3 (all passed).",
+      "Create packages/rtt-core/rtt/core/runtime.py with build_runtime(paths: RttPaths) -> Runtime (frozen dataclass: sink, ingress, evaluator).",
+      "Services/rtt-dashboard/app.py MUST consume runtime.sink.read_alerts() etc instead of direct file access.",
+      "Runtime MUST be constructible with overridden adapters for tests.",
+      "JSONL elimination: grep -rE '(commands|alerts|diffs).jsonl' packages services --include='*.py' | grep -v packages/rtt-sink/ | grep -v packages/rtt-ingress/ => zero matches.",
+      "test_no_direct_jsonl_access (xfail) should flip to xpass with this story.",
+      "Proof: tests/composition/test_runtime_factory.py constructs runtime with overridden adapters, verifies evaluator produces same Alert[] regardless of adapter pair.",
+      "IMPORTANT: The dashboard imports 'from rtt.core.runtime import build_runtime, Runtime' — clean dep direction (no rtt-cli involved).",
+      "Note: composition root in rtt-core per goal spec, NOT rtt-cli. Keep dep tiers intact."
     ]
   }
 }
