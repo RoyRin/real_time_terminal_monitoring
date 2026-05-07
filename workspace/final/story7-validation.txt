@@ -1,0 +1,31 @@
+=== Story 7 Verification ===
+Date: 2026-05-07T15:17:37Z
+
+=== CLAUDE.md files exist and line counts ===
+  25 packages/rtt-arena/CLAUDE.md
+  28 packages/rtt-cli/CLAUDE.md
+  23 packages/rtt-contracts/CLAUDE.md
+  25 packages/rtt-core/CLAUDE.md
+  29 packages/rtt-diff/CLAUDE.md
+  21 packages/rtt-utils/CLAUDE.md
+  34 services/rtt-dashboard/CLAUDE.md
+  41 CLAUDE.md
+ 226 total
+
+=== All package CLAUDE.md ≤30 lines check ===
+PASS: packages/rtt-contracts/CLAUDE.md = 23 lines (<= 30)
+PASS: packages/rtt-core/CLAUDE.md = 25 lines (<= 30)
+PASS: packages/rtt-cli/CLAUDE.md = 28 lines (<= 30)
+PASS: packages/rtt-arena/CLAUDE.md = 25 lines (<= 30)
+PASS: packages/rtt-diff/CLAUDE.md = 29 lines (<= 30)
+PASS: packages/rtt-utils/CLAUDE.md = 21 lines (<= 30)
+
+=== Test suite still clean ===
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs - TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files.
+XPASS tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load - Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing.
+21 passed, 18 skipped, 11 xfailed, 7 xpassed in 1.20s
+
+=== Git commit ===
+a0882e6 story 7: add CLAUDE.md for all packages + service + root
+baa8c15 Epoch 6
+3ad6b69 story 6: add pep420 and import invariant tests, update baseline
