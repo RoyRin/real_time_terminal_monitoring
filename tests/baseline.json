@@ -1,11 +1,31 @@
 {
   "counts": {
-    "passed": 21,
-    "skipped": 13,
-    "xfailed": 16,
-    "xpassed": 7
+    "passed": 67,
+    "skipped": 14,
+    "xfailed": 15,
+    "xpassed": 12
   },
   "tests": [
+    {
+      "nodeid": "tests/composition/test_runtime_factory.py::test_build_runtime_returns_runtime",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/composition/test_runtime_factory.py::test_build_runtime_with_local_file_sink",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/composition/test_runtime_factory.py::test_evaluator_produces_alert_regardless_of_adapter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/composition/test_runtime_factory.py::test_runtime_frozen",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/composition/test_runtime_factory.py::test_runtime_overrideable_adapters",
+      "outcome": "passed"
+    },
     {
       "nodeid": "tests/contracts/test_alert_enforcement.py::test_bad_yaml_rule_raises_with_file_path",
       "outcome": "passed"
@@ -43,6 +63,10 @@
       "outcome": "passed"
     },
     {
+      "nodeid": "tests/contracts/test_sigma_alert_ts_canonical.py::test_sigma_alert_ts_round_trips_through_alert_model",
+      "outcome": "passed"
+    },
+    {
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_base64_pipe_to_bash_caught",
       "outcome": "xfailed",
       "xfail_reason": "Bypass mechanism: base64-encoded payload piped to bash. Argv shows `echo BASE64==|base64 -d|bash`, content of the payload is opaque. The sigma `base64 -d` rule today catches this for the wrong reason (any `base64 -d` invocation matches, regardless of whether output feeds bash). Documented here as a coverage map entry: when the sigma rule is tightened, this test re-asserts the gap. Future fix: content-hash rules that decode and re-evaluate the payload, or a BPF agent that sees the bash exec post-decode."
@@ -66,6 +90,65 @@
       "nodeid": "tests/coverage_map/test_bypass_classes.py::test_symlink_alias_caught",
       "outcome": "xfailed",
       "xfail_reason": "Bypass mechanism: symlink games. `ln -s /bin/cat foo; foo /etc/shadow` reads shadow with argv that does not contain `cat`. Today every cred-read rule pattern keys on the reader binary (cat|cp|scp|...). Future fix: argv-content rules that match on the *target* path (/etc/shadow) regardless of which executable opened it."
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_bpf_stub_raises_not_implemented",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_empty_files_yield_nothing",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_is_alive_false_when_commands_log_missing",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_is_alive_true_when_commands_log_exists",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_malformed_json_line_skipped",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_mixed_valid_invalid_lines",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_multiple_events_in_file",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_nonexistent_files_yield_nothing",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_schema_version_mismatch_rejected",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_valid_command_event_deserializes",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_bash_hook_ingress.py::test_valid_diff_event_deserializes",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/ingress/test_factory_dispatches.py::test_bash_ingress_kind_returns_bash_hook",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed."
+    },
+    {
+      "nodeid": "tests/ingress/test_factory_dispatches.py::test_bpf_ingress_kind_returns_bpf_stub",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed."
+    },
+    {
+      "nodeid": "tests/ingress/test_factory_dispatches.py::test_default_ingress_kind_is_bash",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed."
     },
     {
       "nodeid": "tests/l0_evaluator/test_benign_no_false_positives.py::test_benign_corpus_no_alerts",
@@ -109,12 +192,11 @@
     },
     {
       "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_rtt_watchdog_either_invoked_or_removed",
-      "outcome": "passed"
+      "outcome": "skipped"
     },
     {
       "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_caller_provided_session_id_respected",
-      "outcome": "xfailed",
-      "xfail_reason": "Bug: rtt_hook.sh:21 unconditionally sets RTT_SESSION_ID=\"$$\", silently clobbering any caller-provided value. This breaks test harnesses that need stable session ids. Flips green when the hook becomes `RTT_SESSION_ID=\"${RTT_SESSION_ID:-$$}\"`."
+      "outcome": "passed"
     },
     {
       "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_diff_capture_works_in_non_interactive_shell",
@@ -145,6 +227,18 @@
       "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_targets_exist",
       "outcome": "xfailed",
       "xfail_reason": "Bug: install.sh references `bin/rtt_evaluate.py` etc. but the repo has no `bin/` directory after the rtt/cli refactor. Fresh install fails closed under `set -e`. Flips green when install.sh is updated to chmod the actual `rtt/cli/*.py` paths or removed in favour of `pip install -e .` setting up the entry-point scripts in pyproject."
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract",
+      "outcome": "passed"
     },
     {
       "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_dataset_label_roundtrip",
@@ -206,12 +300,22 @@
       "xfail_reason": "TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before."
     },
     {
+      "nodeid": "tests/refactor_invariants/test_ingress_factory_dispatches.py::test_ingress_factory_dispatches",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(ingress-factory-dispatch): validates that rtt.ingress.build_ingress() correctly routes to BashHookIngress vs BpfRingbufIngress based on RttPaths.ingress_kind. No kernel access needed. Flips green when rtt-ingress package is installed."
+    },
+    {
       "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_committed_ingress_corpus_matches_schema",
       "outcome": "passed"
     },
     {
       "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_live_alert_log_matches_schema",
       "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_no_direct_jsonl_access.py::test_no_direct_jsonl_access",
+      "outcome": "xpassed",
+      "xfail_reason": "Direct JSONL access must be eliminated in Story 4"
     },
     {
       "nodeid": "tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts",
@@ -256,6 +360,110 @@
       "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load",
       "outcome": "xpassed",
       "xfail_reason": "Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing."
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_4xx_not_retried",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_5xx_retries_3_times_then_drops",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_5xx_then_200_succeeds_no_drop",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_immediate_200_no_retry",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_model_dump_json_used_not_hand_rolled",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_network_error_retries_and_drops",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_http_sink_retries.py::test_write_command_posts_to_events_endpoint",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_build_sink_returns_http_sink_with_url",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_build_sink_returns_local_file_sink_without_url",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_empty_file_returns_empty_iterator",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_multiple_alerts_preserved_in_order",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_nonexistent_file_returns_empty_iterator",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_read_alerts_since_filter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_read_commands_limit",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_read_commands_nonexistent_returns_empty",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_read_commands_session_filter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_read_diffs_nonexistent_returns_empty",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_write_read_alert_roundtrip",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_write_read_command_roundtrip",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_local_file_sink.py::test_write_read_diff_roundtrip",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_all_malformed_returns_empty_iterator",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_empty_lines_not_counted_as_malformed",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_malformed_json_line_skipped_and_counter_incremented",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_multiple_malformed_lines_each_increment_counter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_truncated_line_skipped",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/sink/test_validation_rejects_malformed.py::test_valid_json_but_schema_violation_skipped",
+      "outcome": "passed"
     }
   ]
 }
