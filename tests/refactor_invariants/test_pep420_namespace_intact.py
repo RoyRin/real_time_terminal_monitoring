@@ -30,7 +30,9 @@ pytestmark = pytest.mark.refactor_invariant
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Sub-packages expected in the monorepo.
-SUBPACKAGES = ["contracts", "core", "cli", "arena", "diff", "utils"]
+# Updated in PR-B: rtt-utils deleted (empty after llm_api extraction);
+# rtt-sink, rtt-ingress, rtt-llm added as new Tier-1/Tier-2 packages.
+SUBPACKAGES = ["contracts", "core", "cli", "arena", "diff", "sink", "ingress", "llm"]
 
 
 def _spec_for(name: str):
