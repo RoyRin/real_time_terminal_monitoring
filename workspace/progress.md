@@ -349,3 +349,28 @@ Created uv workspace scaffold: replaced root pyproject.toml with workspace-only 
 ### Dead Ends
 None this epoch.
 ---
+
+---
+## Epoch 3 - 2026-05-07
+
+### Summary
+Moved all source files from `rtt/` and `web/` to the new monorepo layout (`packages/` and `services/`). Core mechanical work complete.
+
+### Story: 3 - Move all rtt/ subpackages to packages/ and web/ to services/rtt-dashboard/
+- **Result**: PASSED
+- **Approach**: `cp -r` source dirs over stubs in packages/, then `git rm -r rtt/` + `rm -rf rtt/`, then `cp` web/ files to services/rtt-dashboard/ and `rm -rf web/`. Updated shell scripts (REPO_ROOT path) and docker-compose.yml (Dockerfile path).
+- **Artifacts**: packages/rtt-{contracts,core,cli,arena,diff,utils}/rtt/, services/rtt-dashboard/app.py, services/rtt-dashboard/static/, services/rtt-dashboard/{Dockerfile,run.sh,build.sh,...}
+- **Commit**: 5487352
+
+### Metrics
+- Stories: 3/8 complete
+- Score: 37.5%
+
+### Learnings
+- rtt/ directory persisted post-git-rm due to untracked __pycache__ dirs — must rm -rf after git rm
+- Shell scripts had REPO_ROOT=$SCRIPT_DIR/.. hardcoded; updated to $SCRIPT_DIR/../.. after move to services/
+- docker-compose.yml's `dockerfile: web/Dockerfile` needed update to services path
+- workspace/ not in .gitignore — added in this commit
+
+### Dead Ends
+None.

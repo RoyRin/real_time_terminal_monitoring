@@ -47,7 +47,8 @@
       "id": 3,
       "title": "Move all rtt/ subpackages to packages/ and web/ to services/rtt-dashboard/",
       "description": "Move rtt/contracts/ → packages/rtt-contracts/rtt/contracts/, rtt/core/ → packages/rtt-core/rtt/core/, rtt/sigma.py + rtt/evaluate.py → packages/rtt-core/rtt/, rtt/cli/ → packages/rtt-cli/rtt/cli/, rtt/arena/ → packages/rtt-arena/rtt/arena/, rtt/diff/ → packages/rtt-diff/rtt/diff/, rtt/utils/ → packages/rtt-utils/rtt/utils/. Move web/ → services/rtt-dashboard/. Delete rtt/__init__.py. No rtt/ or web/ directories remain.",
-      "passes": false,
+      "passes": true,
+      "passed_epoch": 3,
       "depends_on": [2],
       "expected_impact": {
         "priority": "P0",
@@ -156,6 +157,6 @@
       ]
     }
   ],
-  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). 2/8 stories done.",
-  "peak": "2/8 stories passed at epoch 2"
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). 3/8 stories done.",
+  "peak": "3/8 stories passed at epoch 3"
 }
