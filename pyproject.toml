@@ -17,3 +17,9 @@ markers = [
     "contracts: tests over rtt.contracts package; skipped when contracts not yet extracted",
 ]
 xfail_strict = false
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.26.0",
+    "pytest>=9.0.3",
+]

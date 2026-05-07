@@ -16,5 +16,4 @@ dependencies = [
 rtt-contracts = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["rtt/core"]
-include = ["rtt/sigma.py", "rtt/evaluate.py"]
+packages = ["rtt"]

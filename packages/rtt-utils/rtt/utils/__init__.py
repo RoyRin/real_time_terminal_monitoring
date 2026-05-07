@@ -1,5 +1,5 @@
 """RTT utilities."""
 
-from pathlib import Path
+from rtt.contracts.config import SECRETS_DIR
 
-SECRETS_DIR = Path(__file__).parent.parent.parent / "SECRETS"
+__all__ = ["SECRETS_DIR"]

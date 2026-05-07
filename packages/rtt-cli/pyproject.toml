@@ -33,4 +33,4 @@ rtt-diff = { workspace = true }
 rtt-utils = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["rtt/cli"]
+packages = ["rtt"]

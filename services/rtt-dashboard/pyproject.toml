@@ -19,4 +19,4 @@ rtt-contracts = { workspace = true }
 rtt-core = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["rtt/dashboard"]
+packages = ["rtt"]

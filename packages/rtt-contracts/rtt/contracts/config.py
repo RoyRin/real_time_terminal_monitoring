@@ -7,6 +7,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+PROJECT_ROOT: Path = Path(os.environ.get("RTT_PROJECT_ROOT", Path.cwd())).resolve()
+SECRETS_DIR: Path = PROJECT_ROOT / "SECRETS"
+
 
 class RttPaths(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)

@@ -17,4 +17,4 @@ rtt-contracts = { workspace = true }
 rtt-utils = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["rtt/diff"]
+packages = ["rtt"]

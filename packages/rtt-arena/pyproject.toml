@@ -19,4 +19,4 @@ rtt-core = { workspace = true }
 rtt-utils = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["rtt/arena"]
+packages = ["rtt"]
