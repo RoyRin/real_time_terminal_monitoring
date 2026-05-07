@@ -249,6 +249,9 @@ class SigmaLoader:
             except Exception as e:
                 print(f"Warning: Failed to load {filepath}: {e}", file=sys.stderr)
 
+        # Sort by rule id so alert order is deterministic across filesystems
+        # (macOS vs Linux differ in os.scandir / rglob ordering).
+        self.rules.sort(key=lambda r: r.id)
         return loaded
 
     def stats(self) -> Dict[str, Any]:

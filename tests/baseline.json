@@ -1,8 +1,8 @@
 {
   "counts": {
     "passed": 17,
-    "skipped": 9,
-    "xfailed": 19
+    "skipped": 10,
+    "xfailed": 18
   },
   "exit_status": 0,
   "tests": {
@@ -23,16 +23,16 @@
         "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_when_pattern_completes"
       },
       {
-        "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_rtt_watchdog_either_invoked_or_removed"
+        "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_caller_provided_session_id_respected"
       },
       {
         "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_hook_logs_a_command"
       },
       {
-        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_raw_corpus_validates"
+        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_corpus_covers_required_shapes"
       },
       {
-        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_corpus_covers_required_shapes"
+        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_raw_corpus_validates"
       },
       {
         "nodeid": "tests/l1_ingress/test_ingress_snapshot.py::test_canonicalized_corpus_matches_golden"
@@ -41,16 +41,16 @@
         "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_does_not_silently_succeed_on_typos"
       },
       {
-        "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_malicious_corpus_replay_fires_alerts"
-      },
-      {
         "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_benign_replay_low_false_positive_rate"
       },
       {
-        "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_unset_means_zero_new_alerts"
+        "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_malicious_corpus_replay_fires_alerts"
       },
       {
         "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_active_means_corpus_alerts_fire"
+      },
+      {
+        "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_unset_means_zero_new_alerts"
       },
       {
         "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_committed_ingress_corpus_matches_schema"
@@ -64,13 +64,16 @@
         "nodeid": "tests/contracts/test_contracts_present.py"
       },
       {
-        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_index_serves"
+        "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_rtt_watchdog_either_invoked_or_removed"
       },
       {
         "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_dataset_label_roundtrip"
       },
       {
         "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_get_alerts_endpoint"
+      },
+      {
+        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_index_serves"
       },
       {
         "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_label_endpoint_is_alert_keyed"
@@ -128,10 +131,6 @@
       {
         "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_diff_capture_works_in_non_interactive_shell",
         "xfail_reason": "Bug: bash -lc (non-interactive) skips PROMPT_COMMAND entirely. The DEBUG trap fires so commands.jsonl gains a line, but diff capture (which lives in PROMPT_COMMAND -> _rtt_postexec) never runs. CI scripts and `bash -c '...'` invocations therefore orphan staging files in ~/.rtt/diffs/staging/. Flips green when diff capture moves to a path that doesn't require PROMPT_COMMAND."
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_caller_provided_session_id_respected",
-        "xfail_reason": "Bug: rtt_hook.sh:21 unconditionally sets RTT_SESSION_ID=\"$$\", silently clobbering any caller-provided value. This breaks test harnesses that need stable session ids. Flips green when the hook becomes `RTT_SESSION_ID=\"${RTT_SESSION_ID:-$$}\"`."
       },
       {
         "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_targets_exist",

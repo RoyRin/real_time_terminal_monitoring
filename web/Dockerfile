@@ -10,7 +10,6 @@ RUN pip install --no-cache-dir pyyaml
 
 # Copy RTT components
 COPY hooks/rtt_hook.sh /opt/rtt/hooks/rtt_hook.sh
-COPY hooks/rtt_watchdog.sh /opt/rtt/hooks/rtt_watchdog.sh
 COPY rtt/evaluate.py /opt/rtt/rtt/evaluate.py
 COPY rtt/sigma.py /opt/rtt/rtt/sigma.py
 COPY rtt/__init__.py /opt/rtt/rtt/__init__.py
