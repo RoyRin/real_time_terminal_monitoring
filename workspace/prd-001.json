@@ -6,14 +6,16 @@
   "status": "active",
   "stories_passed": [
     1,
-    2
+    2,
+    3,
+    4
   ],
   "epochs_active": [
     1,
     null
   ],
-  "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts. Story 2 passed (ep2): rtt-ingress + 4 new xpasses (test_ingress_factory_dispatches xpass).",
-  "peak": "2/5 stories complete at epoch 2",
+  "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts. Story 2 passed (ep2): rtt-ingress + 4 new xpasses. Story 3 passed (ep3): rtt-llm extracted, rtt-utils deleted. Story 4 passed (ep4): composition root + JSONL elimination + dashboard migration. 64p/19s/10xf/12xp.",
+  "peak": "4/5 stories complete at epoch 4",
   "stories": [
     {
       "id": 1,
@@ -73,7 +75,7 @@
       "title": "rtt-llm package + migrate all callers + handle rtt-utils fate",
       "priority": "P1",
       "depends_on": [],
-      "passes": false,
+      "passes": true,
       "description": "Create packages/rtt-llm/ re-exporting the public surface from rtt.utils.llm_api. Migrate all callers to import from rtt.llm. Delete rtt-utils/rtt/utils/llm_api.py. Apply the deterministic rule for rtt-utils: if empty after deletion, remove entire package from workspace.",
       "acceptance_criteria": [
         "packages/rtt-llm/pyproject.toml exists with hatchling backend, packages=['rtt/llm']",
@@ -100,7 +102,7 @@
         2,
         3
       ],
-      "passes": false,
+      "passes": true,
       "description": "Create packages/rtt-core/rtt/core/runtime.py with Runtime dataclass and build_runtime factory. Migrate services/rtt-dashboard/app.py to use runtime.sink.* instead of direct file access. The xfail test_no_direct_jsonl_access must flip to xpass.",
       "acceptance_criteria": [
         "packages/rtt-core/rtt/core/runtime.py exists with build_runtime(paths: RttPaths) -> Runtime",

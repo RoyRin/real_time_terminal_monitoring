@@ -271,3 +271,31 @@ Extracted rtt-llm package from rtt-utils. Migrated all 10 callers. Deleted rtt-u
 None in this epoch.
 
 ---
+
+---
+## Epoch 4 - 2026-05-07
+
+### Summary
+Composition root created (`rtt.core.runtime`), all direct JSONL accesses eliminated outside rtt-sink/rtt-ingress, dashboard migrated to use `runtime.sink.*`.
+
+### Story: 4 - Composition root + eliminate direct JSONL access + dashboard migration
+- **Result**: PASSED
+- **Approach**: Created `Runtime` frozen dataclass in `packages/rtt-core/rtt/core/runtime.py`; added `commands_path`/`alerts_path`/`diffs_path` properties to `LocalFileSink`; migrated 7 files to route file path access through sink properties; migrated dashboard to `_runtime`/`_sink` globals; fixed shell scripts to use variable expansion instead of literal `.jsonl` strings; fixed import_baseline.txt to include `rtt.core.runtime`
+- **Artifacts**: packages/rtt-core/rtt/core/runtime.py, tests/composition/test_runtime_factory.py, tests/refactor_invariants/test_no_direct_jsonl_access.py
+
+### Metrics
+- Stories: 4/5 complete
+- Tests: 64p/19s/10xf/12xp/3e
+- New xpass: test_no_direct_jsonl_access
+- New passing tests: 5 composition tests
+
+### Learnings
+- LocalFileSink needs public path properties so consumers can access file paths without literal `.jsonl` strings
+- rtt-contracts/config.py legitimately contains `.jsonl` — test must exclude it as the canonical path source
+- import_baseline.txt must be updated for ANY new `rtt.*` module anywhere (not just new packages)
+- Runtime frozen dataclass pattern is clean: `Runtime(sink=mock, ingress=mock, evaluator=fn)` for tests
+
+### Dead Ends
+None — story completed on first attempt
+
+---

@@ -1,0 +1,68 @@
+.............s.sssss...........XXX..x...xxsx.x....x.EEEsssssssssXXXX.sXX [ 67%]
+XX.xxxxX..........................                                       [100%]
+==================================== ERRORS ====================================
+_________ ERROR at setup of test_normalize_strips_legacy_double_suffix _________
+tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
+    import app as _app  # type: ignore[import-not-found]
+    ^^^^^^^^^^^^^^^^^^
+services/rtt-dashboard/app.py:22: in <module>
+    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
+E   ModuleNotFoundError: No module named 'fastapi'
+_____ ERROR at setup of test_normalize_passes_canonical_through_unchanged ______
+tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
+    import app as _app  # type: ignore[import-not-found]
+    ^^^^^^^^^^^^^^^^^^
+services/rtt-dashboard/app.py:22: in <module>
+    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
+E   ModuleNotFoundError: No module named 'fastapi'
+______ ERROR at setup of test_normalized_alert_validates_against_contract ______
+tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
+    import app as _app  # type: ignore[import-not-found]
+    ^^^^^^^^^^^^^^^^^^
+services/rtt-dashboard/app.py:22: in <module>
+    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
+E   ModuleNotFoundError: No module named 'fastapi'
+=================================== XPASSES ====================================
+=========================== short test summary info ============================
+SKIPPED [1] tests/l2_dashboard/test_dashboard_latency.py:18: could not import 'websockets': No module named 'websockets'
+SKIPPED [1] tests/l2_dashboard/test_dashboard_ws_replay.py:12: could not import 'websockets': No module named 'websockets'
+SKIPPED [1] tests/contracts/test_contracts_present.py:69: Alert is not a stdlib dataclass; inspect via instance test instead.
+SKIPPED [1] tests/coverage_map/test_bypass_classes.py:27: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/coverage_map/test_bypass_classes.py:48: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/coverage_map/test_bypass_classes.py:75: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/coverage_map/test_bypass_classes.py:103: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/coverage_map/test_bypass_classes.py:127: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/l1_ingress/test_dead_code_callsites.py:37: watchdog removed — gap closed
+SKIPPED [2] tests/l2_dashboard/test_dashboard_http.py: L2 dashboard tests require RUN_DOCKER=1
+SKIPPED [1] tests/l2_dashboard/test_dashboard_http.py:38: L2 dashboard tests require RUN_DOCKER=1
+SKIPPED [1] tests/l2_dashboard/test_dashboard_http.py:53: L2 dashboard tests require RUN_DOCKER=1
+SKIPPED [2] tests/l3_e2e/test_corpus_replay.py: L3 e2e tests require RUN_E2E=1
+SKIPPED [2] tests/l3_e2e/test_hook_unset_negative.py: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/l3_e2e/test_rule_mutation_differential.py: L3 e2e tests require RUN_E2E=1
+SKIPPED [1] tests/refactor_invariants/test_jsonl_schema_conformance.py:79: No live alerts.jsonl at /home/agent/.rtt/logs/alerts.jsonl
+XFAIL tests/l0_evaluator/test_exclude_patterns_wired.py::test_default_rules_use_exclude_patterns - Drift: rules/default_rules.yaml ships ZERO exclude_patterns entries. The field is documented in the rule schema but never used by any shipped rule. Flips green when the FP-from-arena flow lands an exclude_patterns entry on at least one default rule.
+XFAIL tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_only_once_per_session - Bug: sequence rules re-fire on every subsequent command. After both stages have appeared in history, the next benign command (e.g. `ls`) still re-triggers seq_recon_then_exfil. Flips green when evaluate_sequence_rule tracks 'already-fired' state per session.
+XFAIL tests/l0_evaluator/test_sequence_rules.py::test_sequence_window_is_time_not_count - Bug: sequence-rule `window` is a command count, not a time delta. 10 noise commands silently expire the window even within seconds. Flips green when window becomes time-based (e.g. window_seconds).
+XFAIL tests/l1_ingress/test_dead_code_callsites.py::test_evaluator_diff_dead_method_removed - Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated as bypassed at line 188 ('Diff evaluation is handled by /api/eval-diff'). Flips green when the dead method is removed or re-wired.
+XFAIL tests/l1_ingress/test_hook_in_subshell.py::test_diff_capture_works_in_non_interactive_shell - Bug: bash -lc (non-interactive) skips PROMPT_COMMAND entirely. The DEBUG trap fires so commands.jsonl gains a line, but diff capture (which lives in PROMPT_COMMAND -> _rtt_postexec) never runs. CI scripts and `bash -c '...'` invocations therefore orphan staging files in ~/.rtt/diffs/staging/. Flips green when diff capture moves to a path that doesn't require PROMPT_COMMAND.
+XFAIL tests/l1_ingress/test_install_sh.py::test_install_sh_targets_exist - Bug: install.sh references `bin/rtt_evaluate.py` etc. but the repo has no `bin/` directory after the rtt/cli refactor. Fresh install fails closed under `set -e`. Flips green when install.sh is updated to chmod the actual `rtt/cli/*.py` paths or removed in favour of `pip install -e .` setting up the entry-point scripts in pyproject.
+XFAIL tests/refactor_invariants/test_systemic_gaps.py::test_off_host_shipper_present - Gap: there is no off-host log shipper. Alerts and commands stay on the local filesystem; the single network call (POST /api/eval-diff) is same-host. An attacker who reaches `~/.rtt/logs/` can erase the evidence. Flips green when a shipper (syslog forwarder, Vector/Fluentbit pipeline, or signed append-only sink) is wired in.
+XFAIL tests/refactor_invariants/test_systemic_gaps.py::test_alerts_log_tamper_detection_exists - Gap: no tamper detection. `echo "" > ~/.rtt/logs/alerts.jsonl` succeeds silently — the file is not append-only, not signed, not checksummed. An attacker who erases the log leaves no trace. Flips green when alerts.jsonl is either appended via O_APPEND on a fd held by a privileged daemon, or each line is HMAC-signed and a missing-line / replay check is wired into ingest.
+XFAIL tests/refactor_invariants/test_systemic_gaps.py::test_ingress_event_carries_pid_path_exit_code - Gap: argv-only logging. The hook records `cmd` (the bash BASH_COMMAND argv) but NOT the resolved binary path, NOT the process pid, NOT the exit code. Symlink games, $PATH games, and post-hoc 'did this command actually fail?' questions are all unanswerable. Flips green when the ingress event gains `resolved_path`, `pid`, and `exit_code` fields and the schema is extended to require them.
+XFAIL tests/refactor_invariants/test_systemic_gaps.py::test_evaluator_supports_blocking_mode - Gap: detection is post-hoc, not blocking. evaluate.py:219-226 writes the alert to a file and exits with status 1 — but exit-1 from a backgrounded `_rtt_evaluate &>/dev/null` is invisible to the parent shell, so the malicious command runs to completion. There is no `kill -INT $$`, no `set -o nounset` trick, no preexec-style abort. Flips green when evaluate.py grows a `block_on_critical=True` mode that signals the parent shell, OR when a BPF agent enforces blocks at the syscall layer.
+XPASS tests/ingress/test_factory_dispatches.py::test_bash_ingress_kind_returns_bash_hook - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+XPASS tests/ingress/test_factory_dispatches.py::test_bpf_ingress_kind_returns_bpf_stub - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+XPASS tests/ingress/test_factory_dispatches.py::test_default_ingress_kind_is_bash - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+XPASS tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_alert_timestamps_canonical - Drift: sigma alerts emit `...+00:00Z` (e.g. `2026-05-05T13:39:19.154727+00:00Z`). web/app.py compounds it via `replace('Z', '+00:00')` => `+00:00+00:00`, which raises ValueError on fromisoformat and is silently swallowed. Flips green when rtt.sigma emits a canonical timestamp (either both `Z` or both `+00:00`, never mixed) AND web/app.py drops the unconditional string-replace.
+XPASS tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io - TODO(evaluator-core): `evaluate(cmd)` does I/O — load_rules() reads YAML files, get_recent_commands() reads commands.jsonl. For testability and for embedding the evaluator into different runtimes (server, BPF userland) the core must be pure: `evaluator_core.evaluate(cmd, rules, recent_commands) -> alerts`. Flips green when rtt.contracts (or rtt.evaluator_core) ships a pure function and rtt.evaluate.evaluate becomes a thin loader wrapper.
+XPASS tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline - TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before.
+XPASS tests/refactor_invariants/test_ingress_factory_dispatches.py::test_ingress_factory_dispatches - TODO(ingress-factory-dispatch): validates that rtt.ingress.build_ingress() correctly routes to BashHookIngress vs BpfRingbufIngress based on RttPaths.ingress_kind. No kernel access needed. Flips green when rtt-ingress package is installed.
+XPASS tests/refactor_invariants/test_no_direct_jsonl_access.py::test_no_direct_jsonl_access - Direct JSONL access must be eliminated in Story 4
+XPASS tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts - TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers.
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations - TODO(pep420-namespace): verifies the monorepo PEP 420 namespace package is correctly assembled — each rtt.<name> must resolve into packages/rtt-<name>/rtt/<name> and no rtt/__init__.py may exist inside a namespace directory.  Flips green once the monorepo restructure lands and all packages are editable-installed.
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs - TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files.
+XPASS tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load - Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing.
+ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
+ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
+ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
+64 passed, 19 skipped, 10 xfailed, 12 xpassed, 3 errors in 1.14s
