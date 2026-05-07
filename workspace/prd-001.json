@@ -3,19 +3,20 @@
   "title": "RTT Sink + Ingress + LLM Adapters \u2014 Sequential Implementation",
   "approach": "conservative",
   "description": "Implement rtt-sink, rtt-ingress, rtt-llm packages and composition root in strict dependency order. Each story delivers a self-contained, tested component that the next story depends on.",
-  "status": "active",
+  "status": "complete",
   "stories_passed": [
     1,
     2,
     3,
-    4
+    4,
+    5
   ],
   "epochs_active": [
     1,
     null
   ],
-  "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts. Story 2 passed (ep2): rtt-ingress + 4 new xpasses. Story 3 passed (ep3): rtt-llm extracted, rtt-utils deleted. Story 4 passed (ep4): composition root + JSONL elimination + dashboard migration. 64p/19s/10xf/12xp.",
-  "peak": "4/5 stories complete at epoch 4",
+  "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts. Story 2 passed (ep2): rtt-ingress. Story 3 passed (ep3): rtt-llm extracted, rtt-utils deleted. Story 4 passed (ep4): composition root + JSONL elimination + dashboard migration. Story 5 passed (ep5): baseline updated (67p/14s/15xf/12xp), CLAUDE.md updated, PR #9 created.",
+  "peak": "5/5 stories complete at epoch 5",
   "stories": [
     {
       "id": 1,
@@ -130,7 +131,7 @@
         3,
         4
       ],
-      "passes": false,
+      "passes": true,
       "description": "Run make test-baseline to verify harness, update tests/baseline.json with the two new xpasses. Update root CLAUDE.md with new packages. Create GitHub PR with 9-criterion checklist and all grep proofs.",
       "acceptance_criteria": [
         "make test-baseline exits 0",

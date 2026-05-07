@@ -1,3 +1,5 @@
+COMPLETE
+
 # Progress Log
 
 **Goal**: # Goal: RTT — Sink + Ingress + LLM Adapters (PR-B of two)
@@ -297,5 +299,32 @@ Composition root created (`rtt.core.runtime`), all direct JSONL accesses elimina
 
 ### Dead Ends
 None — story completed on first attempt
+
+---
+
+---
+## Epoch 5 - 2026-05-07
+
+### Summary
+Story 5 passed: baseline.json updated (67p/14s/15xf/12xp), root CLAUDE.md updated with 3 new packages + composition root, GitHub PR #9 created.
+
+### Story: 5 - Baseline preservation + documentation + PR
+- **Result**: PASSED
+- **Approach**: Ran `make test-baseline` (required installing fastapi for pre-existing errors); updated root CLAUDE.md architecture section; created PR #9 with full 9-criterion checklist and all grep proofs
+- **Artifacts**: tests/baseline.json (67p/14s/15xf/12xp), CLAUDE.md (updated arch diagram), PR #9
+
+### Metrics
+- Stories: 5/5 complete — ALL DONE
+- Tests: 67p/14s/15xf/12xp (exit 0)
+- Package count: 8
+- PR: https://github.com/RoyRin/real_time_terminal_monitoring/pull/9
+
+### Learnings
+- fastapi must be installed for make test-baseline to exit 0 (l2_dashboard tests use it)
+- strict=False xfail tests flip to xpass once their package is installed — 3 factory dispatch tests from story 2 added 3 additional xpasses (intended behavior per xfail reason strings)
+- COMPLETE signal must be written to progress.md FIRST before any other action
+
+### Dead Ends
+None in this epoch.
 
 ---

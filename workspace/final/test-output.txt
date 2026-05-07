@@ -1,28 +1,43 @@
-........s.sssss...........XXX..x...xxsx.x....x.EEEsssssssssXXXX.sXXX.xxx [ 72%]
-xX..........................                                             [100%]
-==================================== ERRORS ====================================
-_________ ERROR at setup of test_normalize_strips_legacy_double_suffix _________
-tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
-    import app as _app  # type: ignore[import-not-found]
-    ^^^^^^^^^^^^^^^^^^
-services/rtt-dashboard/app.py:22: in <module>
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-E   ModuleNotFoundError: No module named 'fastapi'
-_____ ERROR at setup of test_normalize_passes_canonical_through_unchanged ______
-tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
-    import app as _app  # type: ignore[import-not-found]
-    ^^^^^^^^^^^^^^^^^^
-services/rtt-dashboard/app.py:22: in <module>
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-E   ModuleNotFoundError: No module named 'fastapi'
-______ ERROR at setup of test_normalized_alert_validates_against_contract ______
-tests/l2_dashboard/test_alert_ts_normalize.py:30: in app_module
-    import app as _app  # type: ignore[import-not-found]
-    ^^^^^^^^^^^^^^^^^^
-services/rtt-dashboard/app.py:22: in <module>
-    from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-E   ModuleNotFoundError: No module named 'fastapi'
-=================================== XPASSES ====================================
+.............s.sssss...........XXX..x...xxsx.x....x....sssssssssXXXX.sXX [ 67%]
+XX.xxxxX..........................                                       [100%]
+=============================== warnings summary ===============================
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
+  /root/repos/real_time_terminal_monitoring/services/rtt-dashboard/app.py:263: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
+  /home/agent/.local/lib/python3.11/site-packages/fastapi/applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
+tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
+  /root/repos/real_time_terminal_monitoring/services/rtt-dashboard/app.py:289: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ============================
 SKIPPED [1] tests/l2_dashboard/test_dashboard_latency.py:18: could not import 'websockets': No module named 'websockets'
 SKIPPED [1] tests/l2_dashboard/test_dashboard_ws_replay.py:12: could not import 'websockets': No module named 'websockets'
@@ -57,11 +72,9 @@ XPASS tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_aler
 XPASS tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io - TODO(evaluator-core): `evaluate(cmd)` does I/O — load_rules() reads YAML files, get_recent_commands() reads commands.jsonl. For testability and for embedding the evaluator into different runtimes (server, BPF userland) the core must be pure: `evaluator_core.evaluate(cmd, rules, recent_commands) -> alerts`. Flips green when rtt.contracts (or rtt.evaluator_core) ships a pure function and rtt.evaluate.evaluate becomes a thin loader wrapper.
 XPASS tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline - TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before.
 XPASS tests/refactor_invariants/test_ingress_factory_dispatches.py::test_ingress_factory_dispatches - TODO(ingress-factory-dispatch): validates that rtt.ingress.build_ingress() correctly routes to BashHookIngress vs BpfRingbufIngress based on RttPaths.ingress_kind. No kernel access needed. Flips green when rtt-ingress package is installed.
+XPASS tests/refactor_invariants/test_no_direct_jsonl_access.py::test_no_direct_jsonl_access - Direct JSONL access must be eliminated in Story 4
 XPASS tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts - TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers.
 XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations - TODO(pep420-namespace): verifies the monorepo PEP 420 namespace package is correctly assembled — each rtt.<name> must resolve into packages/rtt-<name>/rtt/<name> and no rtt/__init__.py may exist inside a namespace directory.  Flips green once the monorepo restructure lands and all packages are editable-installed.
 XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs - TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files.
 XPASS tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load - Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing.
-ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_strips_legacy_double_suffix
-ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalize_passes_canonical_through_unchanged
-ERROR tests/l2_dashboard/test_alert_ts_normalize.py::test_normalized_alert_validates_against_contract
-59 passed, 19 skipped, 10 xfailed, 11 xpassed, 3 errors in 1.11s
+67 passed, 19 skipped, 10 xfailed, 12 xpassed, 12 warnings in 1.19s
