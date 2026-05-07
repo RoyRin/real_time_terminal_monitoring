@@ -1,0 +1,15 @@
+{
+  "epoch": 8,
+  "story": 8,
+  "verdict": "PASS",
+  "method": "manual_verification",
+  "criteria_checked": [
+    { "criterion": "PR created on RoyRin/real_time_terminal_monitoring main branch", "result": "PASS", "evidence": "https://github.com/RoyRin/real_time_terminal_monitoring/pull/6 OPEN targeting main" },
+    { "criterion": "PR body contains 12-criterion checklist", "result": "PASS", "evidence": "All 12 criteria with checkmarks in PR body" },
+    { "criterion": "PR body contains baseline.json delta showing 2 new xpasses", "result": "PASS", "evidence": "Delta shown: 5 xpassed before → 7 after; new: test_no_rtt_init_in_namespace_dirs, test_pep420_subpackage_locations, test_imports_match_baseline" },
+    { "criterion": "PR body contains blast-radius grep proofs", "result": "PASS", "evidence": "from rtt.: 45, import rtt: 12, web/: NONE, PROJECT_ROOT: NONE" },
+    { "criterion": "PR body contains benchmark diff output", "result": "PASS", "evidence": "MATCH confirmed (timestamp stripped both sides)" },
+    { "criterion": "workspace/ artifacts NOT in PR diff", "result": "PASS", "evidence": "git rm --cached -r workspace/ committed; git diff --name-only origin/main HEAD | grep workspace/ returns nothing" }
+  ],
+  "notes": "Sigma rule regression discovered and fixed this epoch: evaluate.py PROJECT_SIGMA_DIR used __file__-relative path broken by restructure move. Fixed to use PROJECT_ROOT. Benchmark now matches baseline exactly."
+}

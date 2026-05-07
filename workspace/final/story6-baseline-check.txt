@@ -1,0 +1,9 @@
+counts: {"passed": 21, "skipped": 13, "xfailed": 16, "xpassed": 7}
+xpassed: 7
+  tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_alert_timestamps_canonical
+  tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io
+  tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline
+  tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts
+  tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs
+  tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations
+  tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load

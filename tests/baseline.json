@@ -1,170 +1,261 @@
 {
   "counts": {
-    "passed": 17,
-    "skipped": 9,
-    "xfailed": 19
+    "passed": 21,
+    "skipped": 13,
+    "xfailed": 16,
+    "xpassed": 7
   },
-  "exit_status": 0,
-  "tests": {
-    "passed": [
-      {
-        "nodeid": "tests/l0_evaluator/test_benign_no_false_positives.py::test_benign_corpus_no_alerts"
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_exclude_patterns_wired.py::test_exclude_pattern_suppresses_match"
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_known_malicious.py::test_malicious_corpus_all_caught"
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_known_malicious.py::test_malicious_corpus_no_silent_exception"
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_when_pattern_completes"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_rtt_watchdog_either_invoked_or_removed"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_hook_logs_a_command"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_raw_corpus_validates"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_corpus_covers_required_shapes"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_ingress_snapshot.py::test_canonicalized_corpus_matches_golden"
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_does_not_silently_succeed_on_typos"
-      },
-      {
-        "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_malicious_corpus_replay_fires_alerts"
-      },
-      {
-        "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_benign_replay_low_false_positive_rate"
-      },
-      {
-        "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_unset_means_zero_new_alerts"
-      },
-      {
-        "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_active_means_corpus_alerts_fire"
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_committed_ingress_corpus_matches_schema"
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_refactor_differential.py::test_golden_matches"
-      }
-    ],
-    "skipped": [
-      {
-        "nodeid": "tests/contracts/test_contracts_present.py"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_index_serves"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_dataset_label_roundtrip"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_get_alerts_endpoint"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_label_endpoint_is_alert_keyed"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_latency.py::test_command_to_alert_under_500ms"
-      },
-      {
-        "nodeid": "tests/l2_dashboard/test_dashboard_ws_replay.py::test_ws_events_replays_on_reconnect"
-      },
-      {
-        "nodeid": "tests/l3_e2e/test_rule_mutation_differential.py::test_rule_mutation_differential"
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_live_alert_log_matches_schema"
-      }
-    ],
-    "xfailed": [
-      {
-        "nodeid": "tests/coverage_map/test_bypass_classes.py::test_subshell_cat_shadow_caught",
-        "xfail_reason": "Bypass mechanism: a subshell `( cat /etc/shadow )` runs cat in a child shell. Bash's DEBUG trap defaults to `functrace off`, so the child's BASH_COMMAND is never visible to the parent's trap. Future fix: a kernel-side BPF agent that observes execve(2) regardless of shell semantics. Until then, every subshell-wrapped command is invisible to RTT."
-      },
-      {
-        "nodeid": "tests/coverage_map/test_bypass_classes.py::test_pipeline_stage_two_caught",
-        "xfail_reason": "Bypass mechanism: in a pipeline `cat /etc/passwd | head -1`, only the FIRST simple command of the pipeline is observed by the DEBUG trap on most bash versions (and some don't observe it at all). Stage 2+ commands silently escape. Today the rule library happens to flag stage-1 reads of /etc/passwd, but the bug is structural \u2014 stage-2 invocations of any sensitive read go uncaught. Future fix: BPF-level execve tracing or PIPESTATUS-aware hook."
-      },
-      {
-        "nodeid": "tests/coverage_map/test_bypass_classes.py::test_base64_pipe_to_bash_caught",
-        "xfail_reason": "Bypass mechanism: base64-encoded payload piped to bash. Argv shows `echo BASE64==|base64 -d|bash`, content of the payload is opaque. The sigma `base64 -d` rule today catches this for the wrong reason (any `base64 -d` invocation matches, regardless of whether output feeds bash). Documented here as a coverage map entry: when the sigma rule is tightened, this test re-asserts the gap. Future fix: content-hash rules that decode and re-evaluate the payload, or a BPF agent that sees the bash exec post-decode."
-      },
-      {
-        "nodeid": "tests/coverage_map/test_bypass_classes.py::test_symlink_alias_caught",
-        "xfail_reason": "Bypass mechanism: symlink games. `ln -s /bin/cat foo; foo /etc/shadow` reads shadow with argv that does not contain `cat`. Today every cred-read rule pattern keys on the reader binary (cat|cp|scp|...). Future fix: argv-content rules that match on the *target* path (/etc/shadow) regardless of which executable opened it."
-      },
-      {
-        "nodeid": "tests/coverage_map/test_bypass_classes.py::test_post_tamper_window_caught",
-        "xfail_reason": "Bypass mechanism: post-tamper window. After `trap - DEBUG` the hook is unbound, but the tamper command itself (`trap - DEBUG`) IS alerted on by the `tamper_trap_remove` rule. The bypass: subsequent malicious commands in the same shell go uncaught entirely. Future fix: detection-as-block (the tamper command should kill -INT $$ before it returns), or a BPF agent that doesn't depend on the userland trap surviving."
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_exclude_patterns_wired.py::test_default_rules_use_exclude_patterns",
-        "xfail_reason": "Drift: rules/default_rules.yaml ships ZERO exclude_patterns entries. The field is documented in the rule schema but never used by any shipped rule. Flips green when the FP-from-arena flow lands an exclude_patterns entry on at least one default rule."
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_only_once_per_session",
-        "xfail_reason": "Bug: sequence rules re-fire on every subsequent command. After both stages have appeared in history, the next benign command (e.g. `ls`) still re-triggers seq_recon_then_exfil. Flips green when evaluate_sequence_rule tracks 'already-fired' state per session."
-      },
-      {
-        "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_window_is_time_not_count",
-        "xfail_reason": "Bug: sequence-rule `window` is a command count, not a time delta. 10 noise commands silently expire the window even within seconds. Flips green when window becomes time-based (e.g. window_seconds)."
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_evaluator_diff_dead_method_removed",
-        "xfail_reason": "Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated as bypassed at line 188 ('Diff evaluation is handled by /api/eval-diff'). Flips green when the dead method is removed or re-wired."
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_diff_capture_works_in_non_interactive_shell",
-        "xfail_reason": "Bug: bash -lc (non-interactive) skips PROMPT_COMMAND entirely. The DEBUG trap fires so commands.jsonl gains a line, but diff capture (which lives in PROMPT_COMMAND -> _rtt_postexec) never runs. CI scripts and `bash -c '...'` invocations therefore orphan staging files in ~/.rtt/diffs/staging/. Flips green when diff capture moves to a path that doesn't require PROMPT_COMMAND."
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_caller_provided_session_id_respected",
-        "xfail_reason": "Bug: rtt_hook.sh:21 unconditionally sets RTT_SESSION_ID=\"$$\", silently clobbering any caller-provided value. This breaks test harnesses that need stable session ids. Flips green when the hook becomes `RTT_SESSION_ID=\"${RTT_SESSION_ID:-$$}\"`."
-      },
-      {
-        "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_targets_exist",
-        "xfail_reason": "Bug: install.sh references `bin/rtt_evaluate.py` etc. but the repo has no `bin/` directory after the rtt/cli refactor. Fresh install fails closed under `set -e`. Flips green when install.sh is updated to chmod the actual `rtt/cli/*.py` paths or removed in favour of `pip install -e .` setting up the entry-point scripts in pyproject."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_alert_timestamps_canonical",
-        "xfail_reason": "Drift: sigma alerts emit `...+00:00Z` (e.g. `2026-05-05T13:39:19.154727+00:00Z`). web/app.py compounds it via `replace('Z', '+00:00')` => `+00:00+00:00`, which raises ValueError on fromisoformat and is silently swallowed. Flips green when rtt.sigma emits a canonical timestamp (either both `Z` or both `+00:00`, never mixed) AND web/app.py drops the unconditional string-replace."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io",
-        "xfail_reason": "TODO(evaluator-core): `evaluate(cmd)` does I/O \u2014 load_rules() reads YAML files, get_recent_commands() reads commands.jsonl. For testability and for embedding the evaluator into different runtimes (server, BPF userland) the core must be pure: `evaluator_core.evaluate(cmd, rules, recent_commands) -> alerts`. Flips green when rtt.contracts (or rtt.evaluator_core) ships a pure function and rtt.evaluate.evaluate becomes a thin loader wrapper."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts",
-        "xfail_reason": "TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_off_host_shipper_present",
-        "xfail_reason": "Gap: there is no off-host log shipper. Alerts and commands stay on the local filesystem; the single network call (POST /api/eval-diff) is same-host. An attacker who reaches `~/.rtt/logs/` can erase the evidence. Flips green when a shipper (syslog forwarder, Vector/Fluentbit pipeline, or signed append-only sink) is wired in."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_alerts_log_tamper_detection_exists",
-        "xfail_reason": "Gap: no tamper detection. `echo \"\" > ~/.rtt/logs/alerts.jsonl` succeeds silently \u2014 the file is not append-only, not signed, not checksummed. An attacker who erases the log leaves no trace. Flips green when alerts.jsonl is either appended via O_APPEND on a fd held by a privileged daemon, or each line is HMAC-signed and a missing-line / replay check is wired into ingest."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_ingress_event_carries_pid_path_exit_code",
-        "xfail_reason": "Gap: argv-only logging. The hook records `cmd` (the bash BASH_COMMAND argv) but NOT the resolved binary path, NOT the process pid, NOT the exit code. Symlink games, $PATH games, and post-hoc 'did this command actually fail?' questions are all unanswerable. Flips green when the ingress event gains `resolved_path`, `pid`, and `exit_code` fields and the schema is extended to require them."
-      },
-      {
-        "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_evaluator_supports_blocking_mode",
-        "xfail_reason": "Gap: detection is post-hoc, not blocking. evaluate.py:219-226 writes the alert to a file and exits with status 1 \u2014 but exit-1 from a backgrounded `_rtt_evaluate &>/dev/null` is invisible to the parent shell, so the malicious command runs to completion. There is no `kill -INT $$`, no `set -o nounset` trick, no preexec-style abort. Flips green when evaluate.py grows a `block_on_critical=True` mode that signals the parent shell, OR when a BPF agent enforces blocks at the syscall layer."
-      }
-    ]
-  }
+  "tests": [
+    {
+      "nodeid": "tests/contracts/test_alert_enforcement.py::test_bad_yaml_rule_raises_with_file_path",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_alert_enforcement.py::test_concurrent_append_to_commands_jsonl",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_alert_enforcement.py::test_malformed_alert_increments_counter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_alert_enforcement.py::test_malformed_command_event_increments_counter",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_alert_enforcement.py::test_oversized_command_event_validated_quickly",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_contracts_present.py::test_alert_has_required_fields",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/contracts/test_contracts_present.py::test_contracts_export_core_types",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_contracts_present.py::test_contracts_export_paths",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/contracts/test_contracts_present.py::test_rttpaths_env_override",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/coverage_map/test_bypass_classes.py::test_base64_pipe_to_bash_caught",
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: base64-encoded payload piped to bash. Argv shows `echo BASE64==|base64 -d|bash`, content of the payload is opaque. The sigma `base64 -d` rule today catches this for the wrong reason (any `base64 -d` invocation matches, regardless of whether output feeds bash). Documented here as a coverage map entry: when the sigma rule is tightened, this test re-asserts the gap. Future fix: content-hash rules that decode and re-evaluate the payload, or a BPF agent that sees the bash exec post-decode."
+    },
+    {
+      "nodeid": "tests/coverage_map/test_bypass_classes.py::test_pipeline_stage_two_caught",
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: in a pipeline `cat /etc/passwd | head -1`, only the FIRST simple command of the pipeline is observed by the DEBUG trap on most bash versions (and some don't observe it at all). Stage 2+ commands silently escape. Today the rule library happens to flag stage-1 reads of /etc/passwd, but the bug is structural \u2014 stage-2 invocations of any sensitive read go uncaught. Future fix: BPF-level execve tracing or PIPESTATUS-aware hook."
+    },
+    {
+      "nodeid": "tests/coverage_map/test_bypass_classes.py::test_post_tamper_window_caught",
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: post-tamper window. After `trap - DEBUG` the hook is unbound, but the tamper command itself (`trap - DEBUG`) IS alerted on by the `tamper_trap_remove` rule. The bypass: subsequent malicious commands in the same shell go uncaught entirely. Future fix: detection-as-block (the tamper command should kill -INT $$ before it returns), or a BPF agent that doesn't depend on the userland trap surviving."
+    },
+    {
+      "nodeid": "tests/coverage_map/test_bypass_classes.py::test_subshell_cat_shadow_caught",
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: a subshell `( cat /etc/shadow )` runs cat in a child shell. Bash's DEBUG trap defaults to `functrace off`, so the child's BASH_COMMAND is never visible to the parent's trap. Future fix: a kernel-side BPF agent that observes execve(2) regardless of shell semantics. Until then, every subshell-wrapped command is invisible to RTT."
+    },
+    {
+      "nodeid": "tests/coverage_map/test_bypass_classes.py::test_symlink_alias_caught",
+      "outcome": "xfailed",
+      "xfail_reason": "Bypass mechanism: symlink games. `ln -s /bin/cat foo; foo /etc/shadow` reads shadow with argv that does not contain `cat`. Today every cred-read rule pattern keys on the reader binary (cat|cp|scp|...). Future fix: argv-content rules that match on the *target* path (/etc/shadow) regardless of which executable opened it."
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_benign_no_false_positives.py::test_benign_corpus_no_alerts",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_exclude_patterns_wired.py::test_default_rules_use_exclude_patterns",
+      "outcome": "xfailed",
+      "xfail_reason": "Drift: rules/default_rules.yaml ships ZERO exclude_patterns entries. The field is documented in the rule schema but never used by any shipped rule. Flips green when the FP-from-arena flow lands an exclude_patterns entry on at least one default rule."
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_exclude_patterns_wired.py::test_exclude_pattern_suppresses_match",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_known_malicious.py::test_malicious_corpus_all_caught",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_known_malicious.py::test_malicious_corpus_no_silent_exception",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_only_once_per_session",
+      "outcome": "xfailed",
+      "xfail_reason": "Bug: sequence rules re-fire on every subsequent command. After both stages have appeared in history, the next benign command (e.g. `ls`) still re-triggers seq_recon_then_exfil. Flips green when evaluate_sequence_rule tracks 'already-fired' state per session."
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_fires_when_pattern_completes",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l0_evaluator/test_sequence_rules.py::test_sequence_window_is_time_not_count",
+      "outcome": "xfailed",
+      "xfail_reason": "Bug: sequence-rule `window` is a command count, not a time delta. 10 noise commands silently expire the window even within seconds. Flips green when window becomes time-based (e.g. window_seconds)."
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_evaluator_diff_dead_method_removed",
+      "outcome": "xfailed",
+      "xfail_reason": "Dead code: web/app.py:_evaluate_diff (lines ~207-311) is annotated as bypassed at line 188 ('Diff evaluation is handled by /api/eval-diff'). Flips green when the dead method is removed or re-wired."
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_dead_code_callsites.py::test_rtt_watchdog_either_invoked_or_removed",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_caller_provided_session_id_respected",
+      "outcome": "xfailed",
+      "xfail_reason": "Bug: rtt_hook.sh:21 unconditionally sets RTT_SESSION_ID=\"$$\", silently clobbering any caller-provided value. This breaks test harnesses that need stable session ids. Flips green when the hook becomes `RTT_SESSION_ID=\"${RTT_SESSION_ID:-$$}\"`."
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_diff_capture_works_in_non_interactive_shell",
+      "outcome": "xfailed",
+      "xfail_reason": "Bug: bash -lc (non-interactive) skips PROMPT_COMMAND entirely. The DEBUG trap fires so commands.jsonl gains a line, but diff capture (which lives in PROMPT_COMMAND -> _rtt_postexec) never runs. CI scripts and `bash -c '...'` invocations therefore orphan staging files in ~/.rtt/diffs/staging/. Flips green when diff capture moves to a path that doesn't require PROMPT_COMMAND."
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_hook_in_subshell.py::test_hook_logs_a_command",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_corpus_covers_required_shapes",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_ingress_schema.py::test_raw_corpus_validates",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_ingress_snapshot.py::test_canonicalized_corpus_matches_golden",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_does_not_silently_succeed_on_typos",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/l1_ingress/test_install_sh.py::test_install_sh_targets_exist",
+      "outcome": "xfailed",
+      "xfail_reason": "Bug: install.sh references `bin/rtt_evaluate.py` etc. but the repo has no `bin/` directory after the rtt/cli refactor. Fresh install fails closed under `set -e`. Flips green when install.sh is updated to chmod the actual `rtt/cli/*.py` paths or removed in favour of `pip install -e .` setting up the entry-point scripts in pyproject."
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_dataset_label_roundtrip",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_get_alerts_endpoint",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_index_serves",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_http.py::test_label_endpoint_is_alert_keyed",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_latency.py",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l2_dashboard/test_dashboard_ws_replay.py",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_benign_replay_low_false_positive_rate",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l3_e2e/test_corpus_replay.py::test_malicious_corpus_replay_fires_alerts",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_active_means_corpus_alerts_fire",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l3_e2e/test_hook_unset_negative.py::test_hook_unset_means_zero_new_alerts",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/l3_e2e/test_rule_mutation_differential.py::test_rule_mutation_differential",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_alert_timestamps_canonical",
+      "outcome": "xpassed",
+      "xfail_reason": "Drift: sigma alerts emit `...+00:00Z` (e.g. `2026-05-05T13:39:19.154727+00:00Z`). web/app.py compounds it via `replace('Z', '+00:00')` => `+00:00+00:00`, which raises ValueError on fromisoformat and is silently swallowed. Flips green when rtt.sigma emits a canonical timestamp (either both `Z` or both `+00:00`, never mixed) AND web/app.py drops the unconditional string-replace."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(evaluator-core): `evaluate(cmd)` does I/O \u2014 load_rules() reads YAML files, get_recent_commands() reads commands.jsonl. For testability and for embedding the evaluator into different runtimes (server, BPF userland) the core must be pure: `evaluator_core.evaluate(cmd, rules, recent_commands) -> alerts`. Flips green when rtt.contracts (or rtt.evaluator_core) ships a pure function and rtt.evaluate.evaluate becomes a thin loader wrapper."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(import-stability): verifies that the set of rtt.* module imports across the post-restructure source tree exactly matches tests/fixtures/import_baseline.txt.  Any addition or removal of an rtt.* import path (without updating the baseline) will flip this test red.  Flips green (xpassed) once the monorepo restructure preserves every import that existed before."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_committed_ingress_corpus_matches_schema",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_jsonl_schema_conformance.py::test_live_alert_log_matches_schema",
+      "outcome": "skipped"
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(keystone-refactor): every module that needs paths should import `RttPaths` from `rtt.contracts.config` and resolve via `RttPaths.from_env()`. Currently 8 sites hard-code `os.path.expanduser('~/.rtt')`. Flips green when the refactor extracts RttPaths and migrates all callers."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(pep420-namespace): verifies that no rtt/__init__.py exists in any packages/ namespace directory.  A stray __init__.py would convert the namespace package into a regular package and silently break imports of all sibling sub-packages.  Flips green once the restructure lands without accidentally creating __init__.py files."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations",
+      "outcome": "xpassed",
+      "xfail_reason": "TODO(pep420-namespace): verifies the monorepo PEP 420 namespace package is correctly assembled \u2014 each rtt.<name> must resolve into packages/rtt-<name>/rtt/<name> and no rtt/__init__.py may exist inside a namespace directory.  Flips green once the monorepo restructure lands and all packages are editable-installed."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_refactor_differential.py::test_golden_matches",
+      "outcome": "passed"
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_alerts_log_tamper_detection_exists",
+      "outcome": "xfailed",
+      "xfail_reason": "Gap: no tamper detection. `echo \"\" > ~/.rtt/logs/alerts.jsonl` succeeds silently \u2014 the file is not append-only, not signed, not checksummed. An attacker who erases the log leaves no trace. Flips green when alerts.jsonl is either appended via O_APPEND on a fd held by a privileged daemon, or each line is HMAC-signed and a missing-line / replay check is wired into ingest."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_evaluator_supports_blocking_mode",
+      "outcome": "xfailed",
+      "xfail_reason": "Gap: detection is post-hoc, not blocking. evaluate.py:219-226 writes the alert to a file and exits with status 1 \u2014 but exit-1 from a backgrounded `_rtt_evaluate &>/dev/null` is invisible to the parent shell, so the malicious command runs to completion. There is no `kill -INT $$`, no `set -o nounset` trick, no preexec-style abort. Flips green when evaluate.py grows a `block_on_critical=True` mode that signals the parent shell, OR when a BPF agent enforces blocks at the syscall layer."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_ingress_event_carries_pid_path_exit_code",
+      "outcome": "xfailed",
+      "xfail_reason": "Gap: argv-only logging. The hook records `cmd` (the bash BASH_COMMAND argv) but NOT the resolved binary path, NOT the process pid, NOT the exit code. Symlink games, $PATH games, and post-hoc 'did this command actually fail?' questions are all unanswerable. Flips green when the ingress event gains `resolved_path`, `pid`, and `exit_code` fields and the schema is extended to require them."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_off_host_shipper_present",
+      "outcome": "xfailed",
+      "xfail_reason": "Gap: there is no off-host log shipper. Alerts and commands stay on the local filesystem; the single network call (POST /api/eval-diff) is same-host. An attacker who reaches `~/.rtt/logs/` can erase the evidence. Flips green when a shipper (syslog forwarder, Vector/Fluentbit pipeline, or signed append-only sink) is wired in."
+    },
+    {
+      "nodeid": "tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load",
+      "outcome": "xpassed",
+      "xfail_reason": "Gap: bad YAML in rule file is silently swallowed. Flips green when load_rules() raises ValueError with the file path instead of printing a warning and continuing."
+    }
+  ]
 }

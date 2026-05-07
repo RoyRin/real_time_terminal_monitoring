@@ -31,28 +31,27 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     if not out_path:
         return
 
-    stats: dict[str, list[dict[str, Any]]] = {}
+    counts: dict[str, int] = {}
+    all_tests: list[dict[str, Any]] = []
+
     for outcome, reports in terminalreporter.stats.items():
         if outcome in {"", "warnings"}:
             continue
-        bucket = []
+        counts[outcome] = len(reports)
         for r in reports:
             nodeid = getattr(r, "nodeid", str(r))
-            longrepr = getattr(r, "longreprtext", "") or str(getattr(r, "longrepr", "") or "")
+            entry: dict[str, Any] = {"nodeid": nodeid, "outcome": outcome}
             wasxfail = getattr(r, "wasxfail", None)
-            entry = {"nodeid": nodeid}
             if wasxfail:
                 entry["xfail_reason"] = wasxfail
-            if longrepr and outcome in {"failed", "error"}:
-                # Trim to keep the baseline small.
-                entry["longrepr"] = longrepr[:400]
-            bucket.append(entry)
-        stats[outcome] = bucket
+            all_tests.append(entry)
+
+    # Sort by nodeid ascending for deterministic byte-match
+    all_tests.sort(key=lambda e: e["nodeid"])
 
     summary = {
-        "exit_status": exitstatus,
-        "counts": {k: len(v) for k, v in stats.items()},
-        "tests": stats,
+        "counts": counts,
+        "tests": all_tests,
     }
 
     Path(out_path).write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
