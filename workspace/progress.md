@@ -320,3 +320,32 @@ Created pre-restructure snapshot files (import_baseline.txt, benchmark_baseline.
 ### Dead Ends
 None this epoch.
 ---
+
+---
+## Epoch 2 - 2026-05-07
+
+### Summary
+Created uv workspace scaffold: replaced root pyproject.toml with workspace-only config, created 6 package pyproject.toml files (packages/rtt-{contracts,core,cli,arena,diff,utils}/) and 1 service pyproject.toml (services/rtt-dashboard/), all using hatchling backend. Ran uv sync (36 packages resolved). 2/8 stories done.
+
+### Story: 2 - Create uv workspace root + all package/service pyproject.toml files
+- **Result**: PASSED
+- **Approach**: Install uv via pip; create directory scaffold with stub __init__.py files (PEP 420: no rtt/__init__.py in namespace dirs); replace root pyproject.toml with workspace-only config; create hatchling pyproject.toml for each package with sibling deps via workspace sources; run uv sync.
+- **Artifacts**: pyproject.toml (root, replaced), packages/rtt-{contracts,core,cli,arena,diff,utils}/pyproject.toml, services/rtt-dashboard/pyproject.toml, uv.lock, stub __init__.py files
+- **Commit**: a7bfb31 "story 2: create uv workspace scaffold"
+
+### Metrics
+- Stories: 2/8 complete
+- Score: 25.0% (2 of 8 stories)
+- uv packages resolved: 36
+- uv sync exit: 0
+- uv lock --check exit: 0
+
+### Learnings
+- uv not installed by default: use `pip install uv --break-system-packages`, binary at $HOME/.local/bin/uv
+- hatchling packages=[] errors with "Unable to determine which files to ship" — rtt-dashboard workaround: create stub rtt/dashboard/__init__.py and use packages=['rtt/dashboard']
+- PEP 420: no rtt/__init__.py in packages/rtt-*/rtt/ dirs confirmed. Stubs only in leaf dirs (rtt/<name>/).
+- contracts models are in models.py (not separate events.py/alerts.py files)
+
+### Dead Ends
+None this epoch.
+---

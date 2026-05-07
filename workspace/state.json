@@ -1,18 +1,18 @@
 {
-  "epoch": 1,
+  "epoch": 2,
   "status": "completed",
   "goal": "RTT Monorepo Restructure (PR-A): Move flat rtt/ to packages/ + services/ monorepo using uv workspaces and PEP 420 namespace packages. No behavior changes.",
   "active_prd": "prd-001",
   "prds": {
     "prd-001": {
       "status": "active",
-      "stories_passed": [1],
+      "stories_passed": [1, 2],
       "epochs_active": [1, null],
-      "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots committed). 1/8 stories done.",
-      "peak": "1/8 stories passed at epoch 1"
+      "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). 2/8 stories done.",
+      "peak": "2/8 stories passed at epoch 2"
     }
   },
-  "current_story": 2,
+  "current_story": 3,
   "stuck_count": 0,
   "history": [
     {
@@ -21,6 +21,13 @@
       "story": 1,
       "result": "passed",
       "notes": "Created import_baseline.txt (12 rtt.* paths), benchmark_baseline.json (28 rules, 20 scenarios), updated baseline_plugin.py to flat array format, regenerated baseline.json. Committed as snapshot before any file moves."
+    },
+    {
+      "epoch": 2,
+      "action": "continued",
+      "story": 2,
+      "result": "passed",
+      "notes": "Created uv workspace scaffold: root pyproject.toml (workspace-only), 6 package pyproject.toml files under packages/, 1 service pyproject.toml under services/rtt-dashboard/. All use hatchling backend. Stub __init__.py files created (PEP 420: no rtt/__init__.py in namespace dirs). uv sync resolved 36 packages. uv lock --check no drift."
     }
   ],
   "learnings": [
@@ -28,21 +35,32 @@
     "Baseline counts changed from pre-existing file: now passed=21, skipped=18, xfailed=10, xpassed=5. This is correct as the new plugin runs more tests (docker+e2e flags).",
     "import_baseline.txt has 12 unique import paths: rtt.arena.agents, rtt.arena.metrics, rtt.cli.benchmark, rtt.cli.dataset, rtt.contracts, rtt.contracts.config, rtt.contracts.models, rtt.core.evaluator, rtt.diff.prompts, rtt.evaluate, rtt.sigma, rtt.utils.llm_api",
     "baseline_plugin.py now emits flat array sorted by nodeid ascending with {nodeid, outcome} format. exit_status removed from top level.",
-    "Branch: dispatch/rtt-restructure-loop. Story 1 commit: 88aa274."
+    "Branch: dispatch/rtt-restructure-loop. Story 2 commit: a7bfb31.",
+    "uv not installed by default in sandbox. Install via: pip install uv --break-system-packages. Binary lands at $HOME/.local/bin/uv (add to PATH).",
+    "For hatchling editable installs, packages = [] causes 'Unable to determine which files to ship' error. For rtt-dashboard service, workaround: create stub rtt/dashboard/__init__.py and set packages = ['rtt/dashboard'].",
+    "uv sync with workspace installs all members as editable. Stub __init__.py files in packages/ needed for hatchling to find packages. Story 3 replaces stubs with actual source files.",
+    "PEP 420 check: find packages -path '*/rtt/__init__.py' -maxdepth 4 returns empty (GOOD). Use result=$(find ...) and -z check, not && echo BAD (find exits 0 even on no match).",
+    "contracts package does NOT have events.py/alerts.py/rules.py/verdicts.py as separate files — all models are in models.py. Goal tree listing is aspirational, not current state.",
+    "uv version installed: 0.11.11 via pip"
   ],
   "dead_ends": [],
   "next": {
     "action": "CONTINUE",
-    "story": 2,
+    "story": 3,
     "notes": [
-      "Story 2: Create uv workspace root + all package/service pyproject.toml files. Replace root pyproject.toml with workspace-only root. Create packages/rtt-{contracts,core,cli,arena,diff,utils}/ and services/rtt-dashboard/ each with hatchling pyproject.toml.",
-      "Find packages services -maxdepth 2 -name pyproject.toml | wc -l must return 7",
-      "Root pyproject.toml must have [tool.uv.workspace] members and NO [project] section",
-      "uv sync must complete without errors",
-      "Each package uses hatchling backend with explicit packages = ['rtt/<name>'] to avoid namespace collision",
-      "uv is the package manager now (replacing setuptools). Check if uv is installed: which uv",
-      "The PEP 420 namespace requirement means NO rtt/__init__.py in any package's rtt/ directory",
-      "Do NOT yet move any source files — that's Story 3"
+      "Story 3: Move all rtt/ subpackages to packages/ and web/ to services/rtt-dashboard/",
+      "CRITICAL ORDER OF OPERATIONS: (1) cp -r source files to packages/, (2) delete originals in rtt/, (3) delete rtt/ dir, (4) move web/ contents to services/rtt-dashboard/ and delete web/",
+      "After moves, run uv sync again to verify still works",
+      "contracts/__init__.py re-exports from models.py (NOT separate events.py etc)",
+      "rtt/sigma.py and rtt/evaluate.py → packages/rtt-core/rtt/sigma.py and packages/rtt-core/rtt/evaluate.py (replacing stubs)",
+      "web/app.py → services/rtt-dashboard/app.py (replacing stub created in Story 2)",
+      "web/static/ → services/rtt-dashboard/static/",
+      "web/Dockerfile, run.sh, build.sh, docker-compose.yml, entrypoint.sh, run_local.sh → services/rtt-dashboard/",
+      "Story 3 does NOT run tests yet (that's Story 5) — just move files and verify uv sync still works",
+      "After moves: test ! -d rtt/ AND test ! -d web/ must pass",
+      "PEP 420: ensure no rtt/__init__.py files anywhere in packages/rtt-*/rtt/ after moves",
+      "Delete rtt.egg-info directory (references old package structure)",
+      "PATH must include $HOME/.local/bin for uv: export PATH=$HOME/.local/bin:$PATH"
     ]
   }
 }

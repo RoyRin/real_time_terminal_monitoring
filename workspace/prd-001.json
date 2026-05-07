@@ -26,7 +26,8 @@
       "id": 2,
       "title": "Create uv workspace root + all package/service pyproject.toml files",
       "description": "Replace root pyproject.toml with uv workspace root (no source). Create packages/rtt-{contracts,core,cli,arena,diff,utils}/ and services/rtt-dashboard/ each with hatchling pyproject.toml. Wire workspace dependencies. Run uv sync.",
-      "passes": false,
+      "passes": true,
+      "passed_epoch": 2,
       "depends_on": [1],
       "expected_impact": {
         "priority": "P0",
@@ -155,6 +156,6 @@
       ]
     }
   ],
-  "metric_trajectory": "",
-  "peak": ""
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). 2/8 stories done.",
+  "peak": "2/8 stories passed at epoch 2"
 }
