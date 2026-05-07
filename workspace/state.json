@@ -1,5 +1,5 @@
 {
-  "epoch": 6,
+  "epoch": 7,
   "status": "completed",
   "goal": "RTT Monorepo Restructure (PR-A): Move flat rtt/ to packages/ + services/ monorepo using uv workspaces and PEP 420 namespace packages. No behavior changes.",
   "active_prd": "prd-001",
@@ -12,17 +12,18 @@
         3,
         4,
         5,
-        6
+        6,
+        7
       ],
       "epochs_active": [
         1,
         null
       ],
-      "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done.",
-      "peak": "6/8 stories passed at epoch 6"
+      "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done. Epoch 7: Story 7 passed (CLAUDE.md created for all 6 packages + service + root, all package files <=30 lines, test suite unchanged 21p/18s/11xf/7xp). 7/8 stories done.",
+      "peak": "7/8 stories passed at epoch 7"
     }
   },
-  "current_story": 7,
+  "current_story": 8,
   "stuck_count": 0,
   "history": [
     {
@@ -66,6 +67,13 @@
       "story": 6,
       "result": "passed",
       "notes": "Created test_pep420_namespace_intact.py (2 test functions: subpackage location check + no rtt/__init__.py check, both XPASS) and test_imports_unchanged.py (1 test, XPASS). Updated baseline.json via make test-baseline: now 7 xpassed (was 4 before story 6). Net +2 vs story1 snapshot (5->7). Commit: 3ad6b69."
+    },
+    {
+      "epoch": 7,
+      "action": "continued",
+      "story": 7,
+      "result": "passed",
+      "notes": "Created CLAUDE.md for all 6 packages (23-29 lines each, all <=30), services/rtt-dashboard/CLAUDE.md (34 lines), and root CLAUDE.md (41 lines with Architecture section + dependency tier diagram). Test suite unchanged: 21p/18s/11xf/7xp. Commit: a0882e6."
     }
   ],
   "learnings": [
@@ -88,21 +96,21 @@
     "rtt-utils/__init__.py now re-exports SECRETS_DIR from rtt.contracts.config (no longer defines it locally). llm_api.py continues to import from rtt.utils which re-exports.",
     "Console scripts land in /home/agent/.local/bin/ via pip editable install. PATH must include this dir for which to find them. uv sync puts scripts in .venv/bin/ but system pip installs to .local/bin/.",
     "test_pep420_namespace_intact.py split into 2 test functions (subpackage location check + no rtt/__init__.py check). Both XPASS. Net xpassed change vs story1 baseline is +2 (5->7).",
-    "import_baseline.txt grep pattern (from rtt.X) can match docstring text in test files — false positive. The test_imports_unchanged.py test handles this correctly via its own logic."
+    "import_baseline.txt grep pattern (from rtt.X) can match docstring text in test files — false positive. The test_imports_unchanged.py test handles this correctly via its own logic.",
+    "Story 8 (PR creation) requires: 12-criterion checklist, baseline.json delta (2 new xpasses: test_pep420_namespace_intact + test_imports_unchanged), blast-radius grep proofs, benchmark diff output. Target: RoyRin/real_time_terminal_monitoring main. Branch: dispatch/rtt-restructure-loop."
   ],
   "dead_ends": [],
   "next": {
     "action": "CONTINUE",
-    "story": 7,
+    "story": 8,
     "notes": [
-      "Story 7: Add CLAUDE.md files for all packages + service + root.",
-      "Need to create: packages/rtt-{contracts,core,cli,arena,diff,utils}/CLAUDE.md (each <=30 lines), services/rtt-dashboard/CLAUDE.md, and update root CLAUDE.md with Architecture section.",
-      "Goal criterion 12: 8 total files (6 packages + 1 service + root update).",
-      "Each package CLAUDE.md: purpose, sibling deps, what lives here, what does NOT.",
-      "services/rtt-dashboard/CLAUDE.md: purpose, how to run via Docker, how to run via uv run python services/rtt-dashboard/app.py.",
-      "Root CLAUDE.md Architecture section: workspace layout + dependency tier diagram.",
-      "IMPORTANT: Story 7 depends on Story 6 passing. Story 6 now passes.",
-      "After Story 7 and 8, the PR needs to be created targeting RoyRin/real_time_terminal_monitoring main."
+      "Story 8: Create GitHub PR to RoyRin/real_time_terminal_monitoring targeting main.",
+      "PR title: 'refactor: monorepo restructure (packages + services + uv workspace)'",
+      "PR body must include: 12-criterion checklist with file paths, baseline.json delta showing 2 new xpasses (test_pep420_namespace_intact + test_imports_unchanged), all blast-radius grep proofs, benchmark diff output.",
+      "workspace/ artifacts MUST NOT be in the PR diff — verify with git diff HEAD origin/main.",
+      "Branch dispatch/rtt-restructure-loop is ahead of main by all story commits.",
+      "rtt-benchmark --json includes a 'timestamp' field — use jq to strip it for byte-match comparison in PR body.",
+      "Benchmark baseline: tests/fixtures/benchmark_baseline.json. Run diff <(rtt-benchmark --json --include-benign | jq del(.timestamp)) <(jq del(.timestamp) tests/fixtures/benchmark_baseline.json) to verify."
     ]
   }
 }

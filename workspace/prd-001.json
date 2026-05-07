@@ -133,7 +133,8 @@
       "id": 7,
       "title": "Add CLAUDE.md files for all packages + service + root",
       "description": "Create CLAUDE.md for packages/rtt-{contracts,core,cli,arena,diff,utils}/, services/rtt-dashboard/, and update root CLAUDE.md with Architecture section.",
-      "passes": false,
+      "passes": true,
+      "passed_epoch": 7,
       "depends_on": [
         6
       ],
@@ -174,6 +175,6 @@
       ]
     }
   ],
-  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done.",
-  "peak": "6/8 stories passed at epoch 6"
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done. Epoch 7: Story 7 passed (CLAUDE.md created for all 6 packages + service + root, all <=30 lines for packages, test suite unchanged 21p/18s/11xf/7xp). 7/8 stories done.",
+  "peak": "7/8 stories passed at epoch 7"
 }
