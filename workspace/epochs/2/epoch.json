@@ -1,0 +1,40 @@
+{
+  "epoch": 2,
+  "story": {
+    "id": 2,
+    "title": "Create uv workspace root + all package/service pyproject.toml files",
+    "result": "passed"
+  },
+  "metrics": {
+    "stories_complete": 2,
+    "stories_total": 8,
+    "pct_complete": 25.0,
+    "uv_packages_resolved": 36,
+    "pyproject_files_created": 7,
+    "uv_sync_exit_code": 0,
+    "uv_lock_check_exit_code": 0
+  },
+  "approach": "Created uv workspace scaffold with stub __init__.py files. Replaced root pyproject.toml (setuptools → workspace-only). Created 6 packages + 1 service directory with hatchling pyproject.toml files. PEP 420 compliant (no rtt/__init__.py in namespace dirs).",
+  "commit": "a7bfb31",
+  "learnings": [
+    "uv must be installed first: pip install uv --break-system-packages. Binary at $HOME/.local/bin/uv.",
+    "hatchling with packages=[] causes error 'Unable to determine which files to ship'. For rtt-dashboard service, workaround: create rtt/dashboard/__init__.py stub and use packages=['rtt/dashboard'].",
+    "Stub __init__.py files in packages/ satisfy hatchling editable install requirement. Story 3 replaces stubs with real source.",
+    "PEP 420: no rtt/__init__.py in packages/rtt-*/rtt/ dirs. Each leaf dir (rtt/<name>/) has its own __init__.py.",
+    "contracts package: models in models.py, not separate events.py/alerts.py/rules.py/verdicts.py.",
+    "uv.lock is committed (36 packages resolved). uv lock --check reports no drift.",
+    "Dashboard pyproject.toml: packages/rtt-cli registers all 9 console scripts in [project.scripts]. Dashboard gets rtt-contracts and rtt-core as workspace deps.",
+    "Root pyproject.toml also includes [tool.pytest.ini_options] to satisfy criterion 9. pytest.ini remains as well (no conflict, both specify same config)."
+  ],
+  "dead_ends": [],
+  "validation": {
+    "verdict": "PASS",
+    "oversight_available": false,
+    "self_validated": true,
+    "evidence": "workspace/final/story2-verification.txt",
+    "all_criteria_passed": true
+  },
+  "next_action": "CONTINUE",
+  "next_story": 3,
+  "next_story_notes": "Move actual source files from rtt/ to packages/ and web/ to services/rtt-dashboard/. Delete rtt/ and web/ directories. Verify uv sync still works. No tests yet (Story 5 does that)."
+}

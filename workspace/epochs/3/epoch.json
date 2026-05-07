@@ -1,0 +1,32 @@
+{
+  "epoch": 3,
+  "story": {"id": 3, "result": "passed"},
+  "metrics": {
+    "stories_passed": 3,
+    "stories_total": 8,
+    "acceptance_criteria_passed": 8,
+    "acceptance_criteria_total": 8,
+    "uv_packages_resolved": 36
+  },
+  "learnings": [
+    "cp -r rtt/subdir/. packages/rtt-name/rtt/subdir/ correctly overwrites stubs from Story 2 with real content.",
+    "rtt/ directory persisted after git rm because __pycache__ dirs were untracked. Always follow git rm with rm -rf to clean untracked remnants.",
+    "docker-compose.yml internal path references (dockerfile: web/Dockerfile) need manual update to new service path.",
+    "Shell scripts (run.sh, run_local.sh) had REPO_ROOT computed as $SCRIPT_DIR/.. — must update to $SCRIPT_DIR/../.. when moved under services/rtt-dashboard/.",
+    "uv sync is idempotent and fast after workspace scaffold exists — 'Checked 34 packages in 0.65ms' confirms no resolution needed.",
+    "services/rtt-dashboard still has rtt/dashboard/__init__.py stub from Story 2. This is fine for now — hatchling uses it to locate the package. Story 5 may clean this up if needed.",
+    "workspace/ was not in .gitignore originally. Added in Story 3 commit."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 4,
+  "commit": "5487352",
+  "notes_for_next_epoch": [
+    "Story 4: Migrate PROJECT_ROOT/SECRETS_DIR to packages/rtt-contracts/rtt/contracts/config.py",
+    "Current config.py already exists at packages/rtt-contracts/rtt/contracts/config.py (it was there pre-restructure). Check if PROJECT_ROOT/SECRETS_DIR are already in it or if they're only in the old rtt/__init__.py (which is now deleted).",
+    "grep for current callers: grep -rn 'from rtt import PROJECT_ROOT\\|from rtt import SECRETS_DIR\\|rtt\\.PROJECT_ROOT\\|rtt\\.SECRETS_DIR' packages services tests hooks",
+    "If rtt/__init__.py was deleted but no one was importing from it, Story 4 may be trivial (just add the constants to config.py).",
+    "After moves, check if any import errors exist by running: uv run python -c 'import rtt.contracts; import rtt.sigma; import rtt.evaluate'",
+    "rtt-core's pyproject.toml must have include = [\"rtt/sigma.py\", \"rtt/evaluate.py\"] for hatchling to ship them in the wheel."
+  ]
+}

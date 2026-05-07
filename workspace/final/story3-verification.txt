@@ -1,0 +1,46 @@
+=== Story 3 Acceptance Criteria ===
+1. test ! -d rtt/
+PASS
+2. test ! -d web/
+PASS
+3. find packages -path '*/rtt/__init__.py' -maxdepth 4 returns empty
+PASS
+4. packages/rtt-core/rtt/sigma.py exists
+PASS
+5. packages/rtt-core/rtt/evaluate.py exists
+PASS
+6. services/rtt-dashboard/app.py exists
+PASS
+7. services/rtt-dashboard/static/ exists
+PASS
+8. uv sync completes without errors
+PASS
+
+=== Package layout ===
+packages/rtt-arena/rtt/arena/__init__.py
+packages/rtt-arena/rtt/arena/agents.py
+packages/rtt-arena/rtt/arena/arena.py
+packages/rtt-arena/rtt/arena/metrics.py
+packages/rtt-arena/rtt/arena/pipeline.py
+packages/rtt-cli/rtt/cli/__init__.py
+packages/rtt-cli/rtt/cli/analyze.py
+packages/rtt-cli/rtt/cli/behavior.py
+packages/rtt-cli/rtt/cli/benchmark.py
+packages/rtt-cli/rtt/cli/dataset.py
+packages/rtt-cli/rtt/cli/search.py
+packages/rtt-cli/rtt/cli/summarize_diffs.py
+packages/rtt-contracts/rtt/contracts/__init__.py
+packages/rtt-contracts/rtt/contracts/config.py
+packages/rtt-contracts/rtt/contracts/models.py
+packages/rtt-core/rtt/core/__init__.py
+packages/rtt-core/rtt/core/evaluator.py
+packages/rtt-core/rtt/evaluate.py
+packages/rtt-core/rtt/sigma.py
+packages/rtt-diff/rtt/diff/__init__.py
+packages/rtt-diff/rtt/diff/eval.py
+packages/rtt-diff/rtt/diff/prompts.py
+packages/rtt-utils/rtt/utils/__init__.py
+packages/rtt-utils/rtt/utils/api_cost_tracker.py
+packages/rtt-utils/rtt/utils/llm_api.py
+services/rtt-dashboard/app.py
+services/rtt-dashboard/rtt/dashboard/__init__.py

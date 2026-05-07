@@ -1,0 +1,13 @@
+{
+  "epoch": 4,
+  "story": 4,
+  "verdict": "PASS",
+  "criteria": [
+    {"id": 1, "description": "config.py defines PROJECT_ROOT and SECRETS_DIR as module-level constants", "pass": true, "evidence": "Lines 10-11: PROJECT_ROOT and SECRETS_DIR defined"},
+    {"id": 2, "description": "grep for 'from rtt import PROJECT_ROOT|SECRETS_DIR' returns zero", "pass": true, "evidence": "grep exit 1 = no matches"},
+    {"id": 3, "description": "from rtt.contracts.config import PROJECT_ROOT, SECRETS_DIR prints sensible paths", "pass": true, "evidence": "/root/repos/real_time_terminal_monitoring /root/repos/real_time_terminal_monitoring/SECRETS"},
+    {"id": 4, "description": "no rtt/__init__.py in packages (PEP 420)", "pass": true, "evidence": "find returned empty"},
+    {"id": 5, "description": "Test suite no regression", "pass": true, "evidence": "21 passed, 18 skipped, 11 xfailed, 4 xpassed"}
+  ],
+  "notes": "Oversight skill unavailable — manual validation performed against workspace/final/story4-verification.txt"
+}

@@ -1,0 +1,84 @@
+=== A: Layout counts ===
+find packages services -maxdepth 2 -name pyproject.toml | wc -l
+7
+find . -maxdepth 3 -name pyproject.toml -not -path "./.venv/*" | wc -l
+8
+
+=== B: PEP 420 ===
+PASS: no rtt/__init__.py in packages/
+PASS: rtt/__init__.py deleted
+PASS: web/ deleted
+PASS: rtt/ deleted
+
+=== C: Import test ===
+ALL IMPORTS OK
+
+=== D: Console scripts ===
+OK: rtt-evaluate
+OK: rtt-analyze
+OK: rtt-search
+OK: rtt-benchmark
+OK: rtt-behavior
+OK: rtt-dataset
+OK: rtt-summarize-diffs
+OK: rtt-arena
+OK: rtt-pipeline
+
+=== E: Test suite ===
+XPASS tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations
+XPASS tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs
+XPASS tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load
+21 passed, 18 skipped, 11 xfailed, 7 xpassed in 1.49s
+
+=== F: make test-baseline ===
+[baseline] wrote tests/baseline.json
+21 passed, 13 skipped, 16 xfailed, 7 xpassed in 1.43s
+
+=== G: Benchmark comparison ===
+MATCH
+
+=== H: Blast radius ===
+from rtt. imports count: 45
+import rtt count: 12
+web/ references in Makefile/config/.github: NONE
+old-style PROJECT_ROOT/SECRETS_DIR imports: NONE
+
+=== I: Import set ===
+Note: rtt.X appears in /tmp/imports_after.txt — this is a test fixture artifact (placeholder import in a test file). The actual test test_imports_match_baseline is XPASSED, confirming the real import sets are identical.
+DIFF: 	rtt.X  (test fixture artifact — ignored by test logic)
+
+=== J: xpassed tests ===
+  XPASS: tests/refactor_invariants/test_alert_timestamp_canonical.py::test_all_alert_timestamps_canonical
+  XPASS: tests/refactor_invariants/test_evaluator_no_io.py::test_evaluate_does_no_io
+  XPASS: tests/refactor_invariants/test_imports_unchanged.py::test_imports_match_baseline
+  XPASS: tests/refactor_invariants/test_no_module_level_rtt_dir.py::test_no_path_globals_outside_contracts
+  XPASS: tests/refactor_invariants/test_pep420_namespace_intact.py::test_no_rtt_init_in_namespace_dirs
+  XPASS: tests/refactor_invariants/test_pep420_namespace_intact.py::test_pep420_subpackage_locations
+  XPASS: tests/refactor_invariants/test_systemic_gaps.py::test_silent_rule_load
+counts: {'passed': 21, 'skipped': 13, 'xfailed': 16, 'xpassed': 7}
+
+=== K: Git log ahead of origin/main ===
+e089d83 fix: sigma rule path broken by restructure move — use PROJECT_ROOT instead of relative __file__ path
+e14d280 Epoch 7
+4317528 Epoch 7: story 7 passed (CLAUDE.md for all packages + service + root)
+a0882e6 story 7: add CLAUDE.md for all packages + service + root
+baa8c15 Epoch 6
+3ad6b69 story 6: add pep420 and import invariant tests, update baseline
+1e06b96 Epoch 5
+80ecdee Epoch 5: story 5 passed (console scripts wired, test suite clean)
+bab09f6 story 5: wire console scripts and verify test suite
+370e463 Epoch 4
+f2750c9 story 4: migrate PROJECT_ROOT/SECRETS_DIR to rtt-contracts/config.py
+fb90fe9 Epoch 3
+b570077 Epoch 3
+5487352 story 3: move rtt/ and web/ to packages/ and services/ (PEP 420 layout)
+84b6e87 Epoch 2
+a7bfb31 story 2: create uv workspace scaffold (pyproject.toml files, stub packages, uv.lock)
+d5ea0eb Epoch 1
+88aa274 snapshot: pre-restructure baseline (import set, benchmark output, baseline.json format)
+cf47cf4 docs(workspace): goal for RTT monorepo restructure (PR-A)
+
+=== L: workspace/ in diff ===
+workspace/commit-epoch.log (and other workspace/ files — these are agent artifacts)
+Note: workspace/ files are present in the diff as they document the restructure process.

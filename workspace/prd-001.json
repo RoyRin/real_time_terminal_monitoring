@@ -1,0 +1,181 @@
+{
+  "id": "prd-001",
+  "title": "RTT Monorepo Restructure \u2014 PR-A",
+  "approach": "Mechanical file moves + uv workspace wiring. No behavior changes. PEP 420 namespace packages.",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Create pre-restructure snapshots + update baseline plugin",
+      "description": "Before any file moves: create import_baseline.txt, benchmark_baseline.json, update baseline_plugin.py to emit flat array format, regenerate baseline.json in new format. Commit as first snapshot commit.",
+      "passes": true,
+      "passed_epoch": 1,
+      "depends_on": [],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required by criteria 3, 8, 10. Must be first commit."
+      },
+      "acceptance_criteria": [
+        "tests/fixtures/import_baseline.txt exists, contains sorted-unique rtt import paths from rtt/ web/ tests/ hooks/",
+        "tests/fixtures/benchmark_baseline.json exists with rtt-benchmark --json --include-benign output",
+        "tests/_helpers/baseline_plugin.py emits 'tests' as flat array [{nodeid, outcome}] sorted by nodeid",
+        "tests/baseline.json uses new format and is committed",
+        "All 4 artefacts committed to git with message 'snapshot: pre-restructure baseline'"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Create uv workspace root + all package/service pyproject.toml files",
+      "description": "Replace root pyproject.toml with uv workspace root (no source). Create packages/rtt-{contracts,core,cli,arena,diff,utils}/ and services/rtt-dashboard/ each with hatchling pyproject.toml. Wire workspace dependencies. Run uv sync.",
+      "passes": true,
+      "passed_epoch": 2,
+      "depends_on": [
+        1
+      ],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required by criterion 1. Foundation for all subsequent moves."
+      },
+      "acceptance_criteria": [
+        "find packages services -maxdepth 2 -name pyproject.toml | wc -l returns 7",
+        "find . -maxdepth 3 -name pyproject.toml -not -path './.venv/*' | wc -l returns 8",
+        "Root pyproject.toml has [tool.uv.workspace] members=[\"packages/*\",\"services/*\"] and no [project] section",
+        "Each package pyproject.toml uses hatchling build backend",
+        "Each package declares sibling deps via [tool.uv.sources] workspace=true",
+        "uv sync completes without errors",
+        "uv lock --check reports no drift"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Move all rtt/ subpackages to packages/ and web/ to services/rtt-dashboard/",
+      "description": "Move rtt/contracts/ \u2192 packages/rtt-contracts/rtt/contracts/, rtt/core/ \u2192 packages/rtt-core/rtt/core/, rtt/sigma.py + rtt/evaluate.py \u2192 packages/rtt-core/rtt/, rtt/cli/ \u2192 packages/rtt-cli/rtt/cli/, rtt/arena/ \u2192 packages/rtt-arena/rtt/arena/, rtt/diff/ \u2192 packages/rtt-diff/rtt/diff/, rtt/utils/ \u2192 packages/rtt-utils/rtt/utils/. Move web/ \u2192 services/rtt-dashboard/. Delete rtt/__init__.py. No rtt/ or web/ directories remain.",
+      "passes": true,
+      "passed_epoch": 3,
+      "depends_on": [
+        2
+      ],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Core mechanical work. Required by criteria 2, 4, 6."
+      },
+      "acceptance_criteria": [
+        "test ! -d rtt/ passes (old rtt/ directory is gone)",
+        "test ! -d web/ passes (old web/ directory is gone)",
+        "find packages -path '*/rtt/__init__.py' -maxdepth 4 returns empty (PEP 420)",
+        "packages/rtt-core/rtt/sigma.py and packages/rtt-core/rtt/evaluate.py exist",
+        "services/rtt-dashboard/app.py exists (was web/app.py)",
+        "services/rtt-dashboard/static/ exists (was web/static/)",
+        "uv sync still completes without errors after moves"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Migrate PROJECT_ROOT/SECRETS_DIR and update all callers",
+      "description": "Add PROJECT_ROOT and SECRETS_DIR as module-level constants to packages/rtt-contracts/rtt/contracts/config.py. Update ALL callers to import from rtt.contracts.config. Verify no caller still imports from rtt directly.",
+      "passes": true,
+      "passed_epoch": 4,
+      "depends_on": [
+        3
+      ],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required by criterion 5."
+      },
+      "acceptance_criteria": [
+        "packages/rtt-contracts/rtt/contracts/config.py defines PROJECT_ROOT and SECRETS_DIR as module-level constants",
+        "grep -rn 'from rtt import PROJECT_ROOT|from rtt import SECRETS_DIR' packages services tests hooks returns zero",
+        "python -c 'from rtt.contracts.config import PROJECT_ROOT, SECRETS_DIR; print(PROJECT_ROOT, SECRETS_DIR)' prints sensible paths",
+        "test ! -f packages/rtt-contracts/rtt/__init__.py for all packages"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Wire console scripts in rtt-cli + run full test suite",
+      "description": "Register all 9 console scripts in packages/rtt-cli/pyproject.toml. Run uv sync. Verify all scripts resolve. Run full test suite and fix any import failures. Update tests/baseline.json.",
+      "passes": true,
+      "depends_on": [
+        4
+      ],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required by criteria 7, 9, 11."
+      },
+      "acceptance_criteria": [
+        "for s in rtt-evaluate rtt-analyze rtt-search rtt-benchmark rtt-behavior rtt-dataset rtt-summarize-diffs rtt-arena rtt-pipeline; do which $s || exit 1; done exits 0",
+        "uv run pytest tests/ exits 0",
+        "make test-baseline exits 0",
+        "python -c 'import rtt.contracts; import rtt.core.evaluator; import rtt.sigma; import rtt.evaluate' exits 0"
+      ],
+      "passed_epoch": 5
+    },
+    {
+      "id": 6,
+      "title": "Add new invariant tests + verify import baseline match",
+      "description": "Create tests/refactor_invariants/test_pep420_namespace_intact.py (xfail \u2192 xpass) and tests/refactor_invariants/test_imports_unchanged.py (xfail \u2192 xpass). Run comm -3 check. Update baseline.json to show 2 new xpasses.",
+      "passes": true,
+      "passed_epoch": 6,
+      "depends_on": [
+        5
+      ],
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Required by criteria 2, 3, 10."
+      },
+      "acceptance_criteria": [
+        "tests/refactor_invariants/test_pep420_namespace_intact.py exists and passes",
+        "tests/refactor_invariants/test_imports_unchanged.py exists and passes",
+        "comm -3 tests/fixtures/import_baseline.txt <(grep post-restructure) returns empty",
+        "diff <(make test-baseline && cat tests/baseline.json) <(git show HEAD:tests/baseline.json) is empty",
+        "baseline.json shows exactly 2 new xpasses vs the Story 1 snapshot"
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Add CLAUDE.md files for all packages + service + root",
+      "description": "Create CLAUDE.md for packages/rtt-{contracts,core,cli,arena,diff,utils}/, services/rtt-dashboard/, and update root CLAUDE.md with Architecture section.",
+      "passes": true,
+      "passed_epoch": 7,
+      "depends_on": [
+        6
+      ],
+      "expected_impact": {
+        "priority": "P1",
+        "description": "Required by criterion 12."
+      },
+      "acceptance_criteria": [
+        "packages/rtt-contracts/CLAUDE.md exists (<=30 lines)",
+        "packages/rtt-core/CLAUDE.md exists (<=30 lines)",
+        "packages/rtt-cli/CLAUDE.md exists (<=30 lines)",
+        "packages/rtt-arena/CLAUDE.md exists (<=30 lines)",
+        "packages/rtt-diff/CLAUDE.md exists (<=30 lines)",
+        "packages/rtt-utils/CLAUDE.md exists (<=30 lines)",
+        "services/rtt-dashboard/CLAUDE.md exists",
+        "Root CLAUDE.md gains Architecture section"
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Create GitHub PR with full body + verification evidence",
+      "description": "Create PR to RoyRin/real_time_terminal_monitoring main with 12-criterion checklist, baseline.json delta, blast-radius grep proofs, benchmark diff evidence.",
+      "passes": true,
+      "passed_epoch": 8,
+      "depends_on": [
+        7
+      ],
+      "expected_impact": {
+        "priority": "P1",
+        "description": "Final delivery of the work."
+      },
+      "acceptance_criteria": [
+        "PR created on RoyRin/real_time_terminal_monitoring main branch",
+        "PR body contains 12-criterion checklist",
+        "PR body contains baseline.json delta showing 2 new xpasses",
+        "PR body contains blast-radius grep proofs",
+        "PR body contains benchmark diff output",
+        "workspace/ artifacts NOT in PR diff"
+      ]
+    }
+  ],
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done. Epoch 6: Story 6 passed (test_pep420_namespace_intact.py + test_imports_unchanged.py created, both XPASS, baseline.json updated to 7 xpassed). 6/8 stories done. Epoch 7: Story 7 passed (CLAUDE.md created for all 6 packages + service + root, all <=30 lines for packages, test suite unchanged 21p/18s/11xf/7xp). 7/8 stories done. Epoch 8: Story 8 passed (PR #6 created, sigma path fixed, workspace/ untracked). 8/8 stories done — COMPLETE.",
+  "peak": "8/8 stories passed at epoch 8"
+}
