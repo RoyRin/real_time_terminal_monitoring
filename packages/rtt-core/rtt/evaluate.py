@@ -23,13 +23,13 @@ from datetime import datetime
 
 import yaml
 
-from rtt.contracts.config import RttPaths as _RttPaths
+from rtt.contracts.config import RttPaths as _RttPaths, PROJECT_ROOT
 from rtt.contracts import Alert, CommandEvent
 
 _paths = _RttPaths.from_env()
 
 # Also check for sigma_rules in the project directory
-PROJECT_SIGMA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sigma_rules")
+PROJECT_SIGMA_DIR = os.path.join(str(PROJECT_ROOT), "sigma_rules")
 
 # ---------------------------------------------------------------------------
 # Forward declaration — populated at module-load time (after helpers defined)
