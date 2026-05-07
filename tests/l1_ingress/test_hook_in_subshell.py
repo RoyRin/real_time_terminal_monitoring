@@ -105,15 +105,6 @@ def test_diff_capture_works_in_non_interactive_shell(fake_home, tmp_path):
     )
 
 
-@pytest.mark.xfail(
-    reason=(
-        "Bug: rtt_hook.sh:21 unconditionally sets RTT_SESSION_ID=\"$$\", "
-        "silently clobbering any caller-provided value. This breaks "
-        "test harnesses that need stable session ids. Flips green when the "
-        "hook becomes `RTT_SESSION_ID=\"${RTT_SESSION_ID:-$$}\"`."
-    ),
-    strict=False,
-)
 @pytest.mark.skipif(not _have_bash(), reason="bash not on PATH")
 def test_caller_provided_session_id_respected(fake_home):
     cmd = f"set +u; source {HOOK} 2>/dev/null; echo probe"
