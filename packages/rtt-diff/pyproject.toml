@@ -8,13 +8,13 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
     "rtt-contracts",
-    "rtt-utils",
+    "rtt-llm",
     "anthropic>=0.39.0",
 ]
 
 [tool.uv.sources]
 rtt-contracts = { workspace = true }
-rtt-utils = { workspace = true }
+rtt-llm = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["rtt"]

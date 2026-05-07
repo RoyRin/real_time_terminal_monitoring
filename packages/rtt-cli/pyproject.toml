@@ -11,7 +11,7 @@ dependencies = [
     "rtt-core",
     "rtt-arena",
     "rtt-diff",
-    "rtt-utils",
+    "rtt-llm",
 ]
 
 [project.scripts]
@@ -30,7 +30,7 @@ rtt-contracts = { workspace = true }
 rtt-core = { workspace = true }
 rtt-arena = { workspace = true }
 rtt-diff = { workspace = true }
-rtt-utils = { workspace = true }
+rtt-llm = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["rtt"]

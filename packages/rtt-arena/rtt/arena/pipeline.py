@@ -23,7 +23,7 @@ from pathlib import Path
 import yaml
 
 
-from rtt.utils.llm_api import anthropic_completion
+from rtt.llm import anthropic_completion
 from rtt.evaluate import evaluate, load_rules, evaluate_single_rule
 from rtt.cli.benchmark import SCENARIOS, BENIGN_SCENARIOS, run_scenario, BenchmarkResult
 from rtt.arena.agents import (

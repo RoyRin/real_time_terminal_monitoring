@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RTT: Offline batch summarization of file diffs using LLM.
 
-Reads diffs.jsonl, finds entries with null diff_summary, batches them,
+Reads the diffs log, finds entries with null diff_summary, batches them,
 sends to Claude for one-sentence summaries + security flags, writes back.
 
 Usage:
@@ -16,11 +16,13 @@ import tempfile
 from pathlib import Path
 
 
-from rtt.utils.llm_api import anthropic_completion
+from rtt.llm import anthropic_completion
 
 from rtt.contracts.config import RttPaths as _RttPaths
+from rtt.sink import build_sink as _build_sink
 _paths = _RttPaths.from_env()
-DIFFS_LOG = str(_paths.logs_dir / "diffs.jsonl")
+_sink = _build_sink(_paths)
+DIFFS_LOG = str(_sink.diffs_path)
 DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 SYSTEM_PROMPT = """\

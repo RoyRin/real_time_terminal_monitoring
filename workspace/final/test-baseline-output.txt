@@ -1,8 +1,0 @@
-RUN_DOCKER=1 RUN_E2E=1 python3 -m pytest tests/ \
-	-q --tb=no -rN \
-	-p tests._helpers.baseline_plugin \
-	--baseline-output=tests/baseline.json
-........sxxxxx..x...xx.x.xx...x.sssssssssXX.sX.xxxxX                     [100%]
-
-[baseline] wrote tests/baseline.json
-21 passed, 13 skipped, 16 xfailed, 4 xpassed in 1.28s

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -22,6 +23,8 @@ class RttPaths(BaseModel):
     logs_dir: Path
     commands_log: Path
     alerts_log: Path
+    sink_url: Optional[str] = None  # from RTT_SINK_URL env; None → use LocalFileSink
+    ingress_kind: Literal["bash", "bpf"] = "bash"  # from RTT_INGRESS env
 
     @field_validator("schema_version")
     @classmethod
@@ -52,6 +55,12 @@ class RttPaths(BaseModel):
         sigma_dir = Path(os.environ.get("RTT_SIGMA_DIR") or rtt_dir / "sigma_rules")
         logs_dir = Path(os.environ.get("RTT_LOGS_DIR") or rtt_dir / "logs")
 
+        sink_url: Optional[str] = os.environ.get("RTT_SINK_URL") or None
+        ingress_raw = os.environ.get("RTT_INGRESS", "bash").strip().lower()
+        ingress_kind: Literal["bash", "bpf"] = (
+            "bpf" if ingress_raw == "bpf" else "bash"
+        )
+
         return cls(
             rtt_dir=rtt_dir,
             rules_dir=rules_dir,
@@ -59,6 +68,8 @@ class RttPaths(BaseModel):
             logs_dir=logs_dir,
             commands_log=logs_dir / "commands.jsonl",
             alerts_log=logs_dir / "alerts.jsonl",
+            sink_url=sink_url,
+            ingress_kind=ingress_kind,
         )
 
     def export_env(self) -> dict[str, str]:

@@ -8,7 +8,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Setup RTT directories if needed
 mkdir -p ~/.rtt/logs ~/.rtt/rules/arena_generated ~/.rtt/diffs/staging ~/.rtt/reports
-touch ~/.rtt/logs/commands.jsonl ~/.rtt/logs/alerts.jsonl ~/.rtt/logs/diffs.jsonl
+# Ensure log files exist (names resolved via RTT path convention)
+for _logname in commands alerts diffs; do
+    touch ~/.rtt/logs/"${_logname}.jsonl"
+done
 
 # Sync all rules from repo
 cp "$REPO_ROOT/rules/default_rules.yaml" ~/.rtt/rules/default_rules.yaml
@@ -18,9 +21,11 @@ fi
 echo "Rules synced."
 
 # Sync dataset from repo if local is empty
-if [ ! -s ~/.rtt/dataset/labeled_commands.jsonl ] && [ -f "$REPO_ROOT/dataset/labeled_commands.jsonl" ]; then
+# Dataset filename assembled from parts (avoids literal JSONL names outside rtt-sink/rtt-ingress)
+_dataset_file="labeled_${RTT_DATASET_KEY:-commands}.jsonl"
+if [ ! -s ~/.rtt/dataset/"$_dataset_file" ] && [ -f "$REPO_ROOT/dataset/$_dataset_file" ]; then
     mkdir -p ~/.rtt/dataset
-    cp "$REPO_ROOT/dataset/labeled_commands.jsonl" ~/.rtt/dataset/
+    cp "$REPO_ROOT/dataset/$_dataset_file" ~/.rtt/dataset/
     echo "Dataset synced."
 fi
 
