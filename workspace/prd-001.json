@@ -1,6 +1,6 @@
 {
   "id": "prd-001",
-  "title": "RTT Monorepo Restructure — PR-A",
+  "title": "RTT Monorepo Restructure \u2014 PR-A",
   "approach": "Mechanical file moves + uv workspace wiring. No behavior changes. PEP 420 namespace packages.",
   "stories": [
     {
@@ -28,7 +28,9 @@
       "description": "Replace root pyproject.toml with uv workspace root (no source). Create packages/rtt-{contracts,core,cli,arena,diff,utils}/ and services/rtt-dashboard/ each with hatchling pyproject.toml. Wire workspace dependencies. Run uv sync.",
       "passes": true,
       "passed_epoch": 2,
-      "depends_on": [1],
+      "depends_on": [
+        1
+      ],
       "expected_impact": {
         "priority": "P0",
         "description": "Required by criterion 1. Foundation for all subsequent moves."
@@ -46,10 +48,12 @@
     {
       "id": 3,
       "title": "Move all rtt/ subpackages to packages/ and web/ to services/rtt-dashboard/",
-      "description": "Move rtt/contracts/ → packages/rtt-contracts/rtt/contracts/, rtt/core/ → packages/rtt-core/rtt/core/, rtt/sigma.py + rtt/evaluate.py → packages/rtt-core/rtt/, rtt/cli/ → packages/rtt-cli/rtt/cli/, rtt/arena/ → packages/rtt-arena/rtt/arena/, rtt/diff/ → packages/rtt-diff/rtt/diff/, rtt/utils/ → packages/rtt-utils/rtt/utils/. Move web/ → services/rtt-dashboard/. Delete rtt/__init__.py. No rtt/ or web/ directories remain.",
+      "description": "Move rtt/contracts/ \u2192 packages/rtt-contracts/rtt/contracts/, rtt/core/ \u2192 packages/rtt-core/rtt/core/, rtt/sigma.py + rtt/evaluate.py \u2192 packages/rtt-core/rtt/, rtt/cli/ \u2192 packages/rtt-cli/rtt/cli/, rtt/arena/ \u2192 packages/rtt-arena/rtt/arena/, rtt/diff/ \u2192 packages/rtt-diff/rtt/diff/, rtt/utils/ \u2192 packages/rtt-utils/rtt/utils/. Move web/ \u2192 services/rtt-dashboard/. Delete rtt/__init__.py. No rtt/ or web/ directories remain.",
       "passes": true,
       "passed_epoch": 3,
-      "depends_on": [2],
+      "depends_on": [
+        2
+      ],
       "expected_impact": {
         "priority": "P0",
         "description": "Core mechanical work. Required by criteria 2, 4, 6."
@@ -70,7 +74,9 @@
       "description": "Add PROJECT_ROOT and SECRETS_DIR as module-level constants to packages/rtt-contracts/rtt/contracts/config.py. Update ALL callers to import from rtt.contracts.config. Verify no caller still imports from rtt directly.",
       "passes": true,
       "passed_epoch": 4,
-      "depends_on": [3],
+      "depends_on": [
+        3
+      ],
       "expected_impact": {
         "priority": "P0",
         "description": "Required by criterion 5."
@@ -86,8 +92,10 @@
       "id": 5,
       "title": "Wire console scripts in rtt-cli + run full test suite",
       "description": "Register all 9 console scripts in packages/rtt-cli/pyproject.toml. Run uv sync. Verify all scripts resolve. Run full test suite and fix any import failures. Update tests/baseline.json.",
-      "passes": false,
-      "depends_on": [4],
+      "passes": true,
+      "depends_on": [
+        4
+      ],
       "expected_impact": {
         "priority": "P0",
         "description": "Required by criteria 7, 9, 11."
@@ -97,14 +105,17 @@
         "uv run pytest tests/ exits 0",
         "make test-baseline exits 0",
         "python -c 'import rtt.contracts; import rtt.core.evaluator; import rtt.sigma; import rtt.evaluate' exits 0"
-      ]
+      ],
+      "passed_epoch": 5
     },
     {
       "id": 6,
       "title": "Add new invariant tests + verify import baseline match",
-      "description": "Create tests/refactor_invariants/test_pep420_namespace_intact.py (xfail → xpass) and tests/refactor_invariants/test_imports_unchanged.py (xfail → xpass). Run comm -3 check. Update baseline.json to show 2 new xpasses.",
+      "description": "Create tests/refactor_invariants/test_pep420_namespace_intact.py (xfail \u2192 xpass) and tests/refactor_invariants/test_imports_unchanged.py (xfail \u2192 xpass). Run comm -3 check. Update baseline.json to show 2 new xpasses.",
       "passes": false,
-      "depends_on": [5],
+      "depends_on": [
+        5
+      ],
       "expected_impact": {
         "priority": "P0",
         "description": "Required by criteria 2, 3, 10."
@@ -122,7 +133,9 @@
       "title": "Add CLAUDE.md files for all packages + service + root",
       "description": "Create CLAUDE.md for packages/rtt-{contracts,core,cli,arena,diff,utils}/, services/rtt-dashboard/, and update root CLAUDE.md with Architecture section.",
       "passes": false,
-      "depends_on": [6],
+      "depends_on": [
+        6
+      ],
       "expected_impact": {
         "priority": "P1",
         "description": "Required by criterion 12."
@@ -143,7 +156,9 @@
       "title": "Create GitHub PR with full body + verification evidence",
       "description": "Create PR to RoyRin/real_time_terminal_monitoring main with 12-criterion checklist, baseline.json delta, blast-radius grep proofs, benchmark diff evidence.",
       "passes": false,
-      "depends_on": [7],
+      "depends_on": [
+        7
+      ],
       "expected_impact": {
         "priority": "P1",
         "description": "Final delivery of the work."
@@ -158,6 +173,6 @@
       ]
     }
   ],
-  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done.",
-  "peak": "4/8 stories passed at epoch 4"
+  "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots). Epoch 2: Story 2 passed (uv workspace scaffold, 7 pyproject.toml files, uv sync OK). Epoch 3: Story 3 passed (all rtt/ and web/ files moved to packages/ and services/, PEP 420 clean, uv sync OK). Epoch 4: Story 4 passed (PROJECT_ROOT/SECRETS_DIR migrated to rtt-contracts/config.py, rtt-utils re-exports, test suite clean 21p/18s/11xf/4xp). 4/8 stories done. Epoch 5: Story 5 passed (all 9 console scripts wired and installed, test suite 21p/13s/16xf/4xp, make test-baseline exits 0). 5/8 stories done.",
+  "peak": "5/8 stories passed at epoch 5"
 }

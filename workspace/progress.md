@@ -398,3 +398,32 @@ Migrated PROJECT_ROOT and SECRETS_DIR from old rtt/__init__.py to packages/rtt-c
 ### Dead Ends
 None.
 ---
+
+---
+## Epoch 5 - 2026-05-07
+
+### Summary
+Story 5 passed: all 9 console scripts wired and verified, test suite clean.
+
+### Story: 5 - Wire console scripts in rtt-cli + run full test suite
+- **Result**: PASSED
+- **Approach**: Scripts already registered in packages/rtt-cli/pyproject.toml from Story 4. Installed via `pip install -e packages/rtt-{contracts,core,arena,diff,utils,cli}` which placed scripts in /home/agent/.local/bin/. No code changes needed.
+- **Artifacts**: workspace/final/scripts-check.txt, workspace/final/imports-check.txt, workspace/final/test-output.txt, workspace/final/test-baseline-output.txt
+
+### Metrics
+- Stories: 5/8 complete
+- Test suite: 21 passed, 18 skipped, 11 xfailed, 4 xpassed
+- make test-baseline: 21 passed, 13 skipped, 16 xfailed, 4 xpassed, exit 0
+
+### Learnings
+- Console scripts in packages/rtt-cli/pyproject.toml land in /home/agent/.local/bin/ via pip editable install
+- PATH must include $HOME/.local/bin for `which` to find scripts
+- uv sync installs to .venv/bin/ but does not affect system PATH
+- All 9 scripts: rtt-evaluate, rtt-analyze, rtt-search, rtt-benchmark, rtt-behavior, rtt-dataset, rtt-summarize-diffs, rtt-arena, rtt-pipeline
+
+### Dead Ends
+None
+
+### Next
+Story 6: Create tests/refactor_invariants/test_pep420_namespace_intact.py and test_imports_unchanged.py (xfail → xpass). Update baseline.json to show 2 new xpasses.
+---
