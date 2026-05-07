@@ -1,46 +1,19 @@
-[build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.build_meta"
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
 
-[project]
-name = "rtt"
-version = "0.2.0"
-description = "Real-Time Terminal Monitoring — two-tier command detection system"
-readme = "README.md"
-requires-python = ">=3.10"
-license = {text = "MIT"}
-authors = [
-    {name = "Roy Rinberg", email = "royrinberg@gmail.com"},
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-ra --strict-markers --tb=short"
+markers = [
+    "l0: pure-function evaluator tests (no I/O, no docker)",
+    "l1: ingress hook + schema/snapshot tests (tmp_path, no docker)",
+    "l2: dashboard websocket / HTTP tests (requires RUN_DOCKER=1)",
+    "l3: full end-to-end tests through a running rtt-sandbox container (requires RUN_E2E=1)",
+    "coverage_map: adversarial bypass tests; most are xfail until BPF agent or content-hash rules ship",
+    "refactor_invariant: meta tests that protect future refactors (path globals, pure evaluator, schema, golden differential)",
+    "contracts: tests over rtt.contracts package; skipped when contracts not yet extracted",
 ]
-
-dependencies = [
-    "pyyaml>=6.0",
-    "anthropic>=0.39.0",
-]
-
-[project.optional-dependencies]
-web = [
-    "fastapi>=0.110.0",
-    "uvicorn[standard]>=0.29.0",
-    "websockets>=12.0",
-]
-dev = [
-    "pytest",
-]
-
-[project.scripts]
-rtt-evaluate = "rtt.evaluate:main"
-rtt-analyze = "rtt.cli.analyze:main"
-rtt-search = "rtt.cli.search:main"
-rtt-benchmark = "rtt.cli.benchmark:main"
-rtt-behavior = "rtt.cli.behavior:main"
-rtt-dataset = "rtt.cli.dataset:main"
-rtt-summarize-diffs = "rtt.cli.summarize_diffs:main"
-rtt-arena = "rtt.arena.arena:main"
-rtt-pipeline = "rtt.arena.pipeline:main"
-
-[tool.setuptools.packages.find]
-include = ["rtt*"]
-
-[tool.setuptools.package-data]
-"*" = ["*.yaml", "*.yml", "*.sh", "*.jsonl"]
+xfail_strict = false

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rtt-arena"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "rtt-contracts",
+    "rtt-core",
+    "rtt-utils",
+    "pyyaml>=6.0",
+]
+
+[tool.uv.sources]
+rtt-contracts = { workspace = true }
+rtt-core = { workspace = true }
+rtt-utils = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["rtt/arena"]

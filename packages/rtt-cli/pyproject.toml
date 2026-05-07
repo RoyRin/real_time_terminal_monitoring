@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rtt-cli"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "rtt-contracts",
+    "rtt-core",
+    "rtt-arena",
+    "rtt-diff",
+    "rtt-utils",
+]
+
+[project.scripts]
+rtt-evaluate = "rtt.evaluate:main"
+rtt-analyze = "rtt.cli.analyze:main"
+rtt-search = "rtt.cli.search:main"
+rtt-benchmark = "rtt.cli.benchmark:main"
+rtt-behavior = "rtt.cli.behavior:main"
+rtt-dataset = "rtt.cli.dataset:main"
+rtt-summarize-diffs = "rtt.cli.summarize_diffs:main"
+rtt-arena = "rtt.arena.arena:main"
+rtt-pipeline = "rtt.arena.pipeline:main"
+
+[tool.uv.sources]
+rtt-contracts = { workspace = true }
+rtt-core = { workspace = true }
+rtt-arena = { workspace = true }
+rtt-diff = { workspace = true }
+rtt-utils = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["rtt/cli"]

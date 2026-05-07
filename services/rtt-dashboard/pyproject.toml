@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rtt-dashboard"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "rtt-contracts",
+    "rtt-core",
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.29.0",
+    "websockets>=12.0",
+]
+
+[tool.uv.sources]
+rtt-contracts = { workspace = true }
+rtt-core = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["rtt/dashboard"]
