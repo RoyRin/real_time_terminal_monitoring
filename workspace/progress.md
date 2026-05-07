@@ -217,3 +217,29 @@ Created rtt-sink package (Tier 1) and extended RttPaths with sink_url + ingress_
 None in this epoch.
 
 ---
+
+---
+## Epoch 2 - 2026-05-07
+
+### Summary
+Created rtt-ingress package (Tier 1) with BashHookIngress, BpfRingbufIngress stub, and build_ingress factory.
+
+### Story: 2 - rtt-ingress package
+- **Result**: PASSED
+- **Approach**: Implemented IngressClient Protocol, BashHookIngress (reads commands.jsonl as CommandEvent, diffs.jsonl as DiffEvent, validates each line, increments INVALID_INGRESS_EVENTS_REJECTED on malformed), BpfRingbufIngress stub (raises NotImplementedError when iterated), and build_ingress factory (dispatches via paths.ingress_kind).
+- **Artifacts**: packages/rtt-ingress/rtt/ingress/__init__.py, packages/rtt-ingress/pyproject.toml, packages/rtt-ingress/CLAUDE.md, tests/ingress/ (11 tests + 3 factory xpass tests), tests/refactor_invariants/test_ingress_factory_dispatches.py (xpass), tests/fixtures/import_baseline.txt (added rtt.ingress)
+
+### Metrics
+- Stories: 2/5 complete
+- Tests: 59 passed, 19 skipped, 10 xfailed, 11 xpassed, 3 errors (pre-existing)
+- New tests: 11 passing (BashHookIngress) + 4 new xpasses (factory dispatch)
+
+### Learnings
+- BashHookIngress dispatches per-file (not per-kind field): commands.jsonl → CommandEvent, diffs.jsonl → DiffEvent
+- BpfRingbufIngress async generator pattern: raise NotImplementedError before yield satisfies Protocol while raising on iteration
+- Factory xfail tests immediately become xpass once package is installed
+
+### Dead Ends
+None in this epoch.
+
+---

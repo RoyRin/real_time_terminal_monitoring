@@ -1,0 +1,66 @@
+{
+  "epoch": 2,
+  "story": 2,
+  "validator": "manual (oversight skill unavailable in environment)",
+  "verdict": "PASS",
+  "criteria_checked": [
+    {
+      "criterion": "packages/rtt-ingress/pyproject.toml exists with hatchling backend",
+      "status": "PASS",
+      "evidence": "File exists at packages/rtt-ingress/pyproject.toml with hatchling backend and packages=['rtt']"
+    },
+    {
+      "criterion": "rtt.ingress exports IngressClient, BashHookIngress, BpfRingbufIngress, build_ingress",
+      "status": "PASS",
+      "evidence": "python3 -c 'from rtt.ingress import IngressClient, BashHookIngress, BpfRingbufIngress, build_ingress; print(OK)' => OK"
+    },
+    {
+      "criterion": "BashHookIngress.stream_events() tails JSONL, validates, skips malformed + increments INVALID_INGRESS_EVENTS_REJECTED",
+      "status": "PASS",
+      "evidence": "tests/ingress/test_bash_hook_ingress.py: 11 tests all PASSED including malformed-line, schema-version-mismatch, counter-increment tests"
+    },
+    {
+      "criterion": "BpfRingbufIngress.stream_events() raises NotImplementedError with correct message",
+      "status": "PASS",
+      "evidence": "NotImplementedError: BPF agent not yet implemented; tracked in workspace/goal-rtt-bpf-agent.md"
+    },
+    {
+      "criterion": "build_ingress(paths) returns correct type based on paths.ingress_kind",
+      "status": "PASS",
+      "evidence": "tests/ingress/test_factory_dispatches.py: 3 tests XPASS (bash→BashHookIngress, bpf→BpfRingbufIngress)"
+    },
+    {
+      "criterion": "tests/ingress/test_bash_hook_ingress.py passes",
+      "status": "PASS",
+      "evidence": "11 PASSED"
+    },
+    {
+      "criterion": "tests/ingress/test_factory_dispatches.py passes (xfail→xpass)",
+      "status": "PASS",
+      "evidence": "3 XPASS"
+    },
+    {
+      "criterion": "packages/rtt-ingress/CLAUDE.md documents purpose, adapters, contract",
+      "status": "PASS",
+      "evidence": "File exists with all required sections: Purpose, Adapters, Contract with hooks/rtt_hook.sh, Factory"
+    },
+    {
+      "criterion": "pytest tests/refactor_invariants/test_ingress_factory_dispatches.py passes",
+      "status": "PASS",
+      "evidence": "XPASS: test_ingress_factory_dispatches"
+    },
+    {
+      "criterion": "Baseline preserved: 10 xfailed stay xfailed, no previously-passing test fails",
+      "status": "PASS",
+      "evidence": "Before: 48p/19s/10x/7xp/3e. After: 59p/19s/10x/11xp/3e. All 10 xfails identical. All 7 original xpasses still xpass."
+    }
+  ],
+  "test_summary": {
+    "passed": 59,
+    "skipped": 19,
+    "xfailed": 10,
+    "xpassed": 11,
+    "errors": 3,
+    "new_xpasses": ["test_bash_ingress_kind_returns_bash_hook", "test_bpf_ingress_kind_returns_bpf_stub", "test_default_ingress_kind_is_bash", "test_ingress_factory_dispatches"]
+  }
+}

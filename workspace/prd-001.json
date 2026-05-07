@@ -1,13 +1,19 @@
 {
   "id": "prd-001",
-  "title": "RTT Sink + Ingress + LLM Adapters — Sequential Implementation",
+  "title": "RTT Sink + Ingress + LLM Adapters \u2014 Sequential Implementation",
   "approach": "conservative",
   "description": "Implement rtt-sink, rtt-ingress, rtt-llm packages and composition root in strict dependency order. Each story delivers a self-contained, tested component that the next story depends on.",
   "status": "active",
-  "stories_passed": [1],
-  "epochs_active": [1, null],
-  "metric_trajectory": "Story 1 passed (ep1): rtt-sink package + rtt-contracts extensions complete. 26 new tests. 7 xpasses preserved.",
-  "peak": "1/5 stories complete at epoch 1",
+  "stories_passed": [
+    1,
+    2
+  ],
+  "epochs_active": [
+    1,
+    null
+  ],
+  "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts. Story 2 passed (ep2): rtt-ingress + 4 new xpasses (test_ingress_factory_dispatches xpass).",
+  "peak": "2/5 stories complete at epoch 2",
   "stories": [
     {
       "id": 1,
@@ -40,24 +46,26 @@
       "id": 2,
       "title": "rtt-ingress package",
       "priority": "P0",
-      "depends_on": [1],
-      "passes": false,
-      "description": "Create packages/rtt-ingress/ with IngressClient Protocol, BashHookIngress (tails JSONL from hooks/rtt_hook.sh), BpfRingbufIngress stub, and build_ingress factory. The factory reads RttPaths.ingress_kind. Write tests including the xfail→xpass test_ingress_factory_dispatches.",
+      "depends_on": [
+        1
+      ],
+      "passes": true,
+      "description": "Create packages/rtt-ingress/ with IngressClient Protocol, BashHookIngress (tails JSONL from hooks/rtt_hook.sh), BpfRingbufIngress stub, and build_ingress factory. The factory reads RttPaths.ingress_kind. Write tests including the xfail\u2192xpass test_ingress_factory_dispatches.",
       "acceptance_criteria": [
         "packages/rtt-ingress/pyproject.toml exists with hatchling backend",
         "rtt.ingress exports IngressClient, BashHookIngress, BpfRingbufIngress, build_ingress",
         "BashHookIngress.stream_events() is an AsyncIterator that tails JSONL, validates via CommandEvent/DiffEvent model_validate, skips malformed + increments INVALID_INGRESS_EVENTS_REJECTED",
         "BpfRingbufIngress.stream_events() raises NotImplementedError with message 'BPF agent not yet implemented; tracked in workspace/goal-rtt-bpf-agent.md'",
         "build_ingress(paths) returns BpfRingbufIngress when paths.ingress_kind == 'bpf', else BashHookIngress",
-        "tests/ingress/test_bash_hook_ingress.py passes (malformed-line handling, schema-version mismatch, valid lines → correct Event subtype)",
-        "tests/ingress/test_factory_dispatches.py passes (xfail→xpass: validates factory routing via RttPaths stub, no kernel access needed)",
+        "tests/ingress/test_bash_hook_ingress.py passes (malformed-line handling, schema-version mismatch, valid lines \u2192 correct Event subtype)",
+        "tests/ingress/test_factory_dispatches.py passes (xfail\u2192xpass: validates factory routing via RttPaths stub, no kernel access needed)",
         "packages/rtt-ingress/CLAUDE.md documents purpose, adapters, contract with hooks/rtt_hook.sh",
         "pytest tests/refactor_invariants/test_ingress_factory_dispatches.py passes",
         "uv sync from repo root exits 0"
       ],
       "expected_impact": {
         "priority": "P0",
-        "rationale": "Second critical dependency: composition root needs IngressClient. Also delivers one of the two xfail→xpass targets."
+        "rationale": "Second critical dependency: composition root needs IngressClient. Also delivers one of the two xfail\u2192xpass targets."
       }
     },
     {
@@ -87,30 +95,39 @@
       "id": 4,
       "title": "Composition root + eliminate direct JSONL access + dashboard migration",
       "priority": "P1",
-      "depends_on": [1, 2, 3],
+      "depends_on": [
+        1,
+        2,
+        3
+      ],
       "passes": false,
       "description": "Create packages/rtt-core/rtt/core/runtime.py with Runtime dataclass and build_runtime factory. Migrate services/rtt-dashboard/app.py to use runtime.sink.* instead of direct file access. The xfail test_no_direct_jsonl_access must flip to xpass.",
       "acceptance_criteria": [
         "packages/rtt-core/rtt/core/runtime.py exists with build_runtime(paths: RttPaths) -> Runtime",
         "Runtime is a frozen dataclass with sink: SinkClient, ingress: IngressClient, evaluator: Evaluator",
         "Runtime is constructible with overridden adapters (in-memory sink, mock ingress) for tests",
-        "services/rtt-dashboard/app.py uses runtime.sink.read_alerts(...) etc. — no direct JSONL file access",
+        "services/rtt-dashboard/app.py uses runtime.sink.read_alerts(...) etc. \u2014 no direct JSONL file access",
         "grep -rE '(commands|alerts|diffs)\\.jsonl' packages services --include='*.py' --include='*.sh' | grep -v packages/rtt-sink/ | grep -v packages/rtt-ingress/ returns zero matches",
-        "pytest tests/refactor_invariants/test_no_direct_jsonl_access.py passes (xfail→xpass)",
+        "pytest tests/refactor_invariants/test_no_direct_jsonl_access.py passes (xfail\u2192xpass)",
         "tests/composition/test_runtime_factory.py passes (overridden adapters, evaluator produces same alerts)",
         "python -c 'from rtt.core.runtime import build_runtime, Runtime' exits 0",
         "uv sync from repo root exits 0"
       ],
       "expected_impact": {
         "priority": "P1",
-        "rationale": "Delivers the second xfail→xpass target and enforces the architectural boundary."
+        "rationale": "Delivers the second xfail\u2192xpass target and enforces the architectural boundary."
       }
     },
     {
       "id": 5,
       "title": "Baseline preservation + documentation + PR",
       "priority": "P2",
-      "depends_on": [1, 2, 3, 4],
+      "depends_on": [
+        1,
+        2,
+        3,
+        4
+      ],
       "passes": false,
       "description": "Run make test-baseline to verify harness, update tests/baseline.json with the two new xpasses. Update root CLAUDE.md with new packages. Create GitHub PR with 9-criterion checklist and all grep proofs.",
       "acceptance_criteria": [

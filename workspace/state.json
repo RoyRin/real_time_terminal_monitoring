@@ -1,18 +1,18 @@
 {
-  "epoch": 1,
+  "epoch": 2,
   "status": "completed",
   "goal": "RTT — Sink + Ingress + LLM Adapters (PR-B of two)",
   "active_prd": "prd-001",
   "prds": {
     "prd-001": {
       "status": "active",
-      "stories_passed": [1],
+      "stories_passed": [1, 2],
       "epochs_active": [1, null],
-      "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts done, 26 new tests, 7 xpasses preserved.",
-      "peak": "1/5 stories complete at epoch 1"
+      "metric_trajectory": "Story 1 passed (ep1): rtt-sink + rtt-contracts, 26 new tests, 7 xpasses. Story 2 passed (ep2): rtt-ingress, 11 new tests, 4 new xpasses (ingress factory dispatches xpass).",
+      "peak": "2/5 stories complete at epoch 2"
     }
   },
-  "current_story": 2,
+  "current_story": 3,
   "stuck_count": 0,
   "history": [
     {
@@ -20,31 +20,40 @@
       "action": "continued",
       "story": 1,
       "result": "passed"
+    },
+    {
+      "epoch": 2,
+      "action": "continued",
+      "story": 2,
+      "result": "passed"
     }
   ],
   "learnings": [
     "rtt-sink must declare packages = ['rtt'] (not ['rtt/sink']) in hatch config — PEP 420 namespace",
     "tests/fixtures/import_baseline.txt must be updated whenever new rtt.* packages are added",
     "httpx.MockTransport enables hermetic HTTP testing for HttpSink",
-    "fcntl.flock is advisory: safety story is per-file ownership not cross-process locking",
+    "fcntl.flock is advisory (bash >> ignores it) — safety is per-file ownership",
     "RttPaths uses extra='forbid': new fields MUST be in class definition, not extra kwargs",
     "uv is NOT installed; use pip install -e --break-system-packages",
-    "3 pre-existing errors in test_alert_ts_normalize.py (fastapi not installed)"
+    "3 pre-existing errors in test_alert_ts_normalize.py (fastapi not installed)",
+    "BashHookIngress dispatches per-file: commands.jsonl -> CommandEvent, diffs.jsonl -> DiffEvent (no 'kind' discriminator field needed)",
+    "BpfRingbufIngress.stream_events() uses async generator pattern (yield after raise) to satisfy AsyncIterator Protocol while still raising NotImplementedError on iteration",
+    "Factory xfail tests immediately become xpass once the package is installed — expected behavior",
+    "pytest.ini takes precedence over pyproject.toml pytest config — testpaths in pytest.ini covers all test dirs"
   ],
   "dead_ends": [],
   "next": {
     "action": "CONTINUE",
-    "story": 2,
+    "story": 3,
     "notes": [
-      "Story 2: rtt-ingress package. Depends on Story 1 (RttPaths.ingress_kind now available).",
-      "Create packages/rtt-ingress/ with IngressClient Protocol, BashHookIngress, BpfRingbufIngress stub, build_ingress factory.",
-      "BashHookIngress tails JSONL from hooks/rtt_hook.sh, validates via CommandEvent/DiffEvent, increments INVALID_INGRESS_EVENTS_REJECTED on malformed.",
-      "BpfRingbufIngress.stream_events() raises NotImplementedError with specific message.",
-      "build_ingress(paths) reads paths.ingress_kind to dispatch.",
-      "Key xfail to flip: check tests/refactor_invariants/ for test_ingress_factory_dispatches.py.",
-      "Also check if tests/ingress/ needs to be created with test_bash_hook_ingress.py and test_factory_dispatches.py.",
-      "Update tests/fixtures/import_baseline.txt after adding rtt.ingress imports.",
-      "Remember: RttPaths.ingress_kind field already exists (added in Story 1)."
+      "Story 3: rtt-llm package + migrate all callers + handle rtt-utils fate. Independent of sink/ingress (depends_on: []).",
+      "Create packages/rtt-llm/ re-exporting public surface from rtt.utils.llm_api: anthropic_completion, get_anthropic_key, get_openai_key, get_openrouter_key, etc.",
+      "Migrate ALL callers to 'from rtt.llm import ...'. Check: grep -rn 'from rtt.utils.llm_api|from rtt.utils import llm_api' packages services => must return zero after migration.",
+      "Delete rtt-utils/rtt/utils/llm_api.py after migration.",
+      "Deterministic rtt-utils fate: find packages/rtt-utils/rtt/utils -name '*.py' -not -name '__init__.py' | head. If empty -> delete entire rtt-utils package and remove from root pyproject.toml. If non-empty -> retain and document remaining modules.",
+      "Update tests/fixtures/import_baseline.txt: add rtt.llm, remove rtt.utils.llm_api.",
+      "Create packages/rtt-llm/CLAUDE.md.",
+      "Key proof: grep -rn 'from rtt.utils.llm_api' packages services -> zero matches."
     ]
   }
 }

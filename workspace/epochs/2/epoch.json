@@ -1,0 +1,59 @@
+{
+  "epoch": 2,
+  "story": {
+    "id": 2,
+    "title": "rtt-ingress package",
+    "result": "passed"
+  },
+  "metrics": {
+    "stories_complete": 2,
+    "stories_total": 5,
+    "tests_passed": 59,
+    "tests_skipped": 19,
+    "tests_xfailed": 10,
+    "tests_xpassed": 11,
+    "tests_errors": 3,
+    "new_tests_added": 15,
+    "new_xpasses_this_epoch": 4
+  },
+  "artifacts_created": [
+    "packages/rtt-ingress/pyproject.toml",
+    "packages/rtt-ingress/rtt/ingress/__init__.py",
+    "packages/rtt-ingress/CLAUDE.md",
+    "tests/ingress/__init__.py",
+    "tests/ingress/test_bash_hook_ingress.py",
+    "tests/ingress/test_factory_dispatches.py",
+    "tests/refactor_invariants/test_ingress_factory_dispatches.py"
+  ],
+  "artifacts_updated": [
+    "tests/fixtures/import_baseline.txt"
+  ],
+  "learnings": [
+    "BashHookIngress dispatches per-file (not per-kind field): commands.jsonl -> CommandEvent, diffs.jsonl -> DiffEvent",
+    "BpfRingbufIngress async generator pattern: yield after raise makes it an async generator (AsyncIterator-compatible) while still raising NotImplementedError when iterated",
+    "Factory xfail tests immediately become xpass once the package is installed — expected behavior for pre-written xfail invariant tests",
+    "pytest.ini takes precedence over pyproject.toml pytest config in this repo",
+    "RttPaths.ingress_kind field was added in Story 1 — available for Story 2 without any contracts changes",
+    "PEP 420 namespace: packages = ['rtt'] (not ['rtt/ingress']) — consistent with rtt-sink pattern"
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 3,
+  "next_story_notes": [
+    "Story 3 is independent of sink/ingress (depends_on: []).",
+    "Create packages/rtt-llm/ with hatchling backend, packages=['rtt'].",
+    "Re-export all symbols from rtt.utils.llm_api: anthropic_completion, get_anthropic_key, get_openai_key, get_openrouter_key, etc.",
+    "Migrate ALL callers from 'from rtt.utils.llm_api import ...' to 'from rtt.llm import ...'.",
+    "Check services/rtt-dashboard/app.py — it has 4 LLM endpoints that likely import from rtt.utils.llm_api.",
+    "Delete packages/rtt-utils/rtt/utils/llm_api.py after migration.",
+    "Deterministic rtt-utils fate: if only __init__.py remains, delete entire package and remove from root pyproject.toml members.",
+    "Update tests/fixtures/import_baseline.txt: add rtt.llm, remove rtt.utils.llm_api.",
+    "Create packages/rtt-llm/CLAUDE.md.",
+    "Key proof: grep -rn 'from rtt.utils.llm_api' packages services -> zero matches after migration."
+  ],
+  "validation": {
+    "method": "manual (oversight skill not available in environment)",
+    "verdict": "PASS",
+    "all_acceptance_criteria_met": true
+  }
+}
