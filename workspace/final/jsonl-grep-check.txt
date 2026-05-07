@@ -1,2 +1,0 @@
-packages/rtt-contracts/rtt/contracts/config.py:            commands_log=logs_dir / "commands.jsonl",
-packages/rtt-contracts/rtt/contracts/config.py:            alerts_log=logs_dir / "alerts.jsonl",
