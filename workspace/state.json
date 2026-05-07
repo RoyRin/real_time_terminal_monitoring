@@ -1,0 +1,48 @@
+{
+  "epoch": 1,
+  "status": "completed",
+  "goal": "RTT Monorepo Restructure (PR-A): Move flat rtt/ to packages/ + services/ monorepo using uv workspaces and PEP 420 namespace packages. No behavior changes.",
+  "active_prd": "prd-001",
+  "prds": {
+    "prd-001": {
+      "status": "active",
+      "stories_passed": [1],
+      "epochs_active": [1, null],
+      "metric_trajectory": "Epoch 1: Story 1 passed (pre-restructure snapshots committed). 1/8 stories done.",
+      "peak": "1/8 stories passed at epoch 1"
+    }
+  },
+  "current_story": 2,
+  "stuck_count": 0,
+  "history": [
+    {
+      "epoch": 1,
+      "action": "continued",
+      "story": 1,
+      "result": "passed",
+      "notes": "Created import_baseline.txt (12 rtt.* paths), benchmark_baseline.json (28 rules, 20 scenarios), updated baseline_plugin.py to flat array format, regenerated baseline.json. Committed as snapshot before any file moves."
+    }
+  ],
+  "learnings": [
+    "rtt-benchmark --json output includes a 'timestamp' field. Goal says 'modulo timestamps if any, which the existing rtt-benchmark does not include' — but it DOES include one. For criterion 8 byte-match, use jq del(.timestamp) on both sides.",
+    "Baseline counts changed from pre-existing file: now passed=21, skipped=18, xfailed=10, xpassed=5. This is correct as the new plugin runs more tests (docker+e2e flags).",
+    "import_baseline.txt has 12 unique import paths: rtt.arena.agents, rtt.arena.metrics, rtt.cli.benchmark, rtt.cli.dataset, rtt.contracts, rtt.contracts.config, rtt.contracts.models, rtt.core.evaluator, rtt.diff.prompts, rtt.evaluate, rtt.sigma, rtt.utils.llm_api",
+    "baseline_plugin.py now emits flat array sorted by nodeid ascending with {nodeid, outcome} format. exit_status removed from top level.",
+    "Branch: dispatch/rtt-restructure-loop. Story 1 commit: 88aa274."
+  ],
+  "dead_ends": [],
+  "next": {
+    "action": "CONTINUE",
+    "story": 2,
+    "notes": [
+      "Story 2: Create uv workspace root + all package/service pyproject.toml files. Replace root pyproject.toml with workspace-only root. Create packages/rtt-{contracts,core,cli,arena,diff,utils}/ and services/rtt-dashboard/ each with hatchling pyproject.toml.",
+      "Find packages services -maxdepth 2 -name pyproject.toml | wc -l must return 7",
+      "Root pyproject.toml must have [tool.uv.workspace] members and NO [project] section",
+      "uv sync must complete without errors",
+      "Each package uses hatchling backend with explicit packages = ['rtt/<name>'] to avoid namespace collision",
+      "uv is the package manager now (replacing setuptools). Check if uv is installed: which uv",
+      "The PEP 420 namespace requirement means NO rtt/__init__.py in any package's rtt/ directory",
+      "Do NOT yet move any source files — that's Story 3"
+    ]
+  }
+}

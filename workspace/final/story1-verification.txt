@@ -1,0 +1,37 @@
+STORY 1 VERIFICATION - Pre-restructure snapshots
+
+=== Commit ===
+88aa274 snapshot: pre-restructure baseline (import set, benchmark output, baseline.json format)
+
+=== import_baseline.txt ===
+rtt.arena.agents
+rtt.arena.metrics
+rtt.cli.benchmark
+rtt.cli.dataset
+rtt.contracts
+rtt.contracts.config
+rtt.contracts.models
+rtt.core.evaluator
+rtt.diff.prompts
+rtt.evaluate
+rtt.sigma
+rtt.utils.llm_api
+
+=== benchmark_baseline.json structure ===
+keys: ['timestamp', 'rules_loaded', 'scenarios']
+rules_loaded: 28
+scenarios: 20 items
+
+=== baseline.json format verification ===
+Top-level keys: ['counts', 'tests']
+exit_status present: False
+tests is list: True
+counts: {'passed': 21, 'skipped': 18, 'xfailed': 10, 'xpassed': 5}
+sorted by nodeid: True
+
+VERDICT: PASS - All 4 acceptance criteria met, commit confirmed.
+
+NOTE: benchmark_baseline.json contains a 'timestamp' field that changes per-run.
+Goal says "modulo timestamps if any, which the existing rtt-benchmark does not include"
+but rtt-benchmark DOES include a timestamp. For criterion 8 byte-match verification,
+will use jq del(.timestamp) on both sides of the diff.
