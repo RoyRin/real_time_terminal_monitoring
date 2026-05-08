@@ -297,3 +297,30 @@ Bootstrap complete; Story 1 (CommandEvent v2 extension) passed.
 ### Dead Ends
 None
 ---
+
+---
+## Epoch 2 - 2026-05-08
+
+### Summary
+Built rtt-bpf-agent Rust package: 3.5MB binary with embedded BPF program attaching to both execve and execveat tracepoints.
+
+### Story: 2 - Build rtt-bpf-agent Rust package with embedded BPF program
+- **Result**: PASSED
+- **Approach**: Cargo workspace with two crates: userspace binary (aya 0.13 + tokio) and BPF crate (aya-ebpf 0.1). build.rs uses aya-build Toolchain::Nightly to cross-compile BPF for bpfel-unknown-none with build-std=core. BPF object embedded via include_bytes!. Both execve and execveat tracepoints attached. Userspace reads ring buffer, emits CommandEvent JSON lines to stdout.
+- **Artifacts**: packages/rtt-bpf-agent/Cargo.toml, build.rs, src/main.rs, bpf-programs/src/main.rs, CLAUDE.md, target/release/rtt-bpf-agent (3.5MB)
+
+### Metrics
+- Stories: 2/6 complete (prd-002)
+- Tests: 71 passed, 19 skipped, 10 xfailed, 12 xpassed (no regressions)
+- Binary size: 3.5MB; strings execve matches: 12
+
+### Learnings
+- bpfel-unknown-none is Tier 3 — cannot rustup target add (no prebuilt). aya-build uses nightly+build-std=core. This is standard for all aya projects.
+- bpf-linker installed with --no-default-features; uses aya-rustc-llvm-proxy; no system LLVM needed.
+- aya-build 0.1 API: build_ebpf([Package { name, root_dir }], Toolchain::Nightly)
+- include_bytes! path for aya OUT_DIR: concat!(env!("OUT_DIR"), "/{bpf-package-name}")
+- ExecEvent struct repr(C) layout must match exactly between BPF and userspace code
+
+### Dead Ends
+None
+---

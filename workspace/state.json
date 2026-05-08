@@ -1,5 +1,5 @@
 {
-  "epoch": 1,
+  "epoch": 2,
   "status": "completed",
   "goal": "RTT — BPF Observe-Only Ingress Agent (PR-C): Land a kernel-level BPF agent capturing execve/execveat syscalls into a ring buffer, plus BpfRingbufIngress Python class yielding CommandEvent objects.",
   "active_prd": "prd-002",
@@ -13,10 +13,10 @@
     },
     "prd-002": {
       "status": "active",
-      "stories_passed": [1],
+      "stories_passed": [1, 2],
       "epochs_active": [1, null],
-      "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing.",
-      "peak": "1/6 stories complete (epoch 1)"
+      "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check 12 matches, no test regressions.",
+      "peak": "2/6 stories complete (epoch 2)"
     },
     "prd-003": {
       "status": "candidate",
@@ -26,32 +26,38 @@
       "peak": ""
     }
   },
-  "current_story": 2,
+  "current_story": 3,
   "stuck_count": 0,
   "history": [
     { "epoch": 1, "action": "bootstrapped", "story": null, "result": "prd-002 selected as active" },
-    { "epoch": 1, "action": "continued", "story": 1, "result": "passed" }
+    { "epoch": 1, "action": "continued", "story": 1, "result": "passed" },
+    { "epoch": 2, "action": "continued", "story": 2, "result": "passed" }
   ],
   "learnings": [
     "CommandEvent schema_version validator must be overridden on CommandEvent subclass specifically to accept {1,2} while other Event-derived models remain at version 1 only — minimal blast radius approach.",
     "Test baseline after Story 1: 71 passed, 19 skipped, 10 xfailed, 12 xpassed (was 67/19/10/12).",
     "duoidal is authenticated as stanloosmore@gmail.com. duoidal sandbox list is not a valid command; use duoidal sandbox status.",
-    "Rust/cargo not installed yet — needed for Story 2. Install via rustup.",
-    "Kernel 6.8.0-110-generic (BPF/BTF capable). This is the current dispatch host — Story 2 (Rust build) can run here but Story 5 (integration tests) MUST use a separate sandbox.",
-    "oversight skill is not available in this environment — perform manual blind validation against each acceptance criterion."
+    "Rust/cargo installed via rustup; nightly toolchain + rust-src required for BPF compilation.",
+    "bpfel-unknown-none is a Tier 3 Rust target — cannot be 'rustup target add'-ed (no prebuilt artifacts). aya-build uses nightly+build-std=core to compile from source. This is the standard aya approach.",
+    "bpf-linker installed via 'cargo install bpf-linker --no-default-features'. Uses aya-rustc-llvm-proxy; does NOT require system LLVM at link time.",
+    "aya-build 0.1 API: build_ebpf([Package { name, root_dir, ..Default::default() }], Toolchain::Nightly). BPF object goes to OUT_DIR/{name} which userspace main.rs includes via include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")).",
+    "Kernel 6.8.0-110-generic (BPF/BTF capable). This is the current dispatch host — Stories 1-4 run here. Story 5 (integration tests) MUST use a separate sandbox.",
+    "oversight skill is not available in this environment — perform manual blind validation against each acceptance criterion.",
+    "Test baseline after Story 2: 71 passed, 19 skipped, 10 xfailed, 12 xpassed (unchanged — Rust package doesn't affect Python tests)."
   ],
   "dead_ends": [],
   "next": {
     "action": "CONTINUE",
-    "story": 2,
+    "story": 3,
     "notes": [
-      "Story 2: Build rtt-bpf-agent Rust package with embedded BPF program.",
-      "Must install rustup + bpfel-unknown-none target first.",
-      "Must attach to BOTH execve AND execveat tracepoints.",
-      "build.rs must embed BPF object via include_bytes! (single binary, no separate .o file).",
-      "Verify embedding: strings target/release/rtt-bpf-agent | grep -q 'execve'",
-      "packages/rtt-bpf-agent/CLAUDE.md must contain all 6 required documentation sections.",
-      "Story 2 can be done on dispatch host (no sandbox needed for build verification)."
+      "Story 3: Implement BpfRingbufIngress Python class + wire RTT_INGRESS=bpf.",
+      "Replace stub in packages/rtt-ingress/rtt/ingress/__init__.py.",
+      "BpfRingbufIngress.stream_events() starts rtt-bpf-agent subprocess, reads JSON lines, validates as CommandEvent v2, yields them.",
+      "BpfRingbufIngress.is_alive() returns True when subprocess is running.",
+      "BpfRingbufIngress(agent_path) defaults to RTT_BPF_AGENT_PATH env var or /opt/rtt/rtt-bpf-agent.",
+      "Add tests/ingress/test_bpf_ringbuf_ingress.py with mocked subprocess tests.",
+      "RTT_INGRESS=bpf routing is already stubbed in build_ingress() — just make BpfRingbufIngress real.",
+      "Unit tests only — no sandbox needed for Story 3."
     ]
   }
 }

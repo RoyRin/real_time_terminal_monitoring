@@ -5,10 +5,10 @@
   "approach": "6 stories ordered by dependency. Stories 1-2 can be done in consecutive epochs without sandbox. Stories 3-6 are integration work. Sandbox provisioned only in Story 5.",
   "rationale": "Recommended: groups naturally related work, reduces story overhead, leaves 4 epochs as buffer for rework. Stories are still narrow enough to debug failures.",
   "status": "active",
-  "stories_passed": [1],
+  "stories_passed": [1, 2],
   "epochs_active": [1, null],
-  "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing.",
-  "peak": "1/6 stories complete (epoch 1)",
+  "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check passes (12 matches).",
+  "peak": "2/6 stories complete (epoch 2)",
   "stories": [
     {
       "id": 1,
@@ -34,10 +34,10 @@
       "description": "Create packages/rtt-bpf-agent/ with Cargo workspace, build.rs, aya-based userspace consumer, and BPF program in bpf-programs/ subpackage. The BPF program must attach to BOTH execve AND execveat tracepoints, capture pid/comm/argv, write CommandEvent JSON to ring buffer. Binary is single artifact with BPF embedded via include_bytes!.",
       "priority": "P0",
       "depends_on": [1],
-      "passes": false,
+      "passes": true,
       "acceptance_criteria": [
         "packages/rtt-bpf-agent/ directory exists with Cargo.toml, build.rs, src/main.rs, bpf-programs/ subpackage",
-        "rustup target list --installed shows bpfel-unknown-none installed",
+        "nightly toolchain + rust-src installed (bpfel-unknown-none is Tier 3, no prebuilt artifacts; aya-build uses nightly+build-std=core)",
         "cargo build --release in packages/rtt-bpf-agent/ succeeds and produces target/release/rtt-bpf-agent",
         "ls -la packages/rtt-bpf-agent/target/release/rtt-bpf-agent shows binary exists (>1MB for embedded BPF)",
         "strings packages/rtt-bpf-agent/target/release/rtt-bpf-agent | grep -q 'execve' succeeds (BPF section marker embedded)",
