@@ -375,3 +375,36 @@ Story 4 (system test harness, reaper script, and docs) passed — 23 system test
 ### Dead Ends
 None
 ---
+
+---
+## Epoch 5 - 2026-05-08
+
+### Summary
+Story 5 (sandbox integration run) BLOCKED by infrastructure outage — duoidal sandbox provisioning timing out (Hetzner servers stuck in 'provisioning' 300s+). Critical code fix applied: added procfs cmdline reading to Rust userspace consumer so full argv is captured (enabling rule matching). Created sandbox-pipeline.py evaluator daemon.
+
+### Story: 5 - Sandbox integration run — provision, deploy, run A-I, capture evidence
+- **Result**: FAILED (BLOCKED — infrastructure outage)
+- **Approach**: Provision sandbox via `duoidal sandbox provision`, deploy rtt-bpf-agent binary + Python rules, start evaluator daemon, run A-I scenarios via SSH, capture evidence files
+- **Artifacts**:
+  - `packages/rtt-bpf-agent/src/main.rs` — cmdline fix (read_proc_cmdline)
+  - `tools/sandbox-pipeline.py` — new sandbox evaluator daemon
+  - `workspace/final/bpf-bypass-evidence.txt` — placeholder (sandbox unavailable)
+  - `workspace/final/burst-perf-evidence.txt` — placeholder
+  - `workspace/final/sigma-passthrough-evidence.txt` — placeholder
+  - `workspace/final/teardown-evidence.txt` — placeholder
+
+### Metrics
+- Stories: 4/6 complete (prd-002) — UNCHANGED (Story 5 failed)
+- Tests: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (no regressions)
+- Sandbox provision attempts: 3 (all timed out or HTTP 500)
+
+### Learnings
+- Use `duoidal` directly (/usr/local/bin/duoidal) NOT `pnpm exec duoidal` (fails)
+- CRITICAL: BPF captures binary path only; procfs cmdline read needed for full argv (applied)
+- Sandbox provision can timeout at 300s; check duoidal health (OK) vs Hetzner side
+- sandbox-pipeline.py enables the full integration pipeline without requiring rtt-cli
+
+### Dead Ends
+- Infrastructure: duoidal sandbox provisioning infrastructure outage (scope: blocked). 3 attempts all timed out. duoidal health OK — Hetzner server startup backend is the issue.
+---
+

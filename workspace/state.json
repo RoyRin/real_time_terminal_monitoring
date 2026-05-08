@@ -1,5 +1,5 @@
 {
-  "epoch": 4,
+  "epoch": 5,
   "status": "completed",
   "goal": "RTT — BPF Observe-Only Ingress Agent (PR-C): Land a kernel-level BPF agent capturing execve/execveat syscalls into a ring buffer, plus BpfRingbufIngress Python class yielding CommandEvent objects.",
   "active_prd": "prd-002",
@@ -15,7 +15,7 @@
       "status": "active",
       "stories_passed": [1, 2, 3, 4],
       "epochs_active": [1, null],
-      "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached. Epoch 3: Story 3 PASS — BpfRingbufIngress real impl (subprocess+async generator), 81 tests passing (+10 new). Epoch 4: Story 4 PASS — 23 system tests (A-I) collected, reaper script, CLAUDE.md docs updated; 81 passed no regressions.",
+      "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached. Epoch 3: Story 3 PASS — BpfRingbufIngress real impl (async subprocess generator), 81 tests passing (+10 new). Epoch 4: Story 4 PASS — 23 system tests (A-I) collected, reaper script, CLAUDE.md docs updated; 81 passed no regressions. Epoch 5: Story 5 BLOCKED — sandbox provisioning infrastructure down (Hetzner servers stuck in provisioning 300s+). Critical fix applied: read_proc_cmdline() added to Rust userspace for full argv capture. tools/sandbox-pipeline.py created. 81 passed no regressions.",
       "peak": "4/6 stories complete (epoch 4)"
     },
     "prd-003": {
@@ -33,12 +33,13 @@
     { "epoch": 1, "action": "continued", "story": 1, "result": "passed" },
     { "epoch": 2, "action": "continued", "story": 2, "result": "passed" },
     { "epoch": 3, "action": "continued", "story": 3, "result": "passed" },
-    { "epoch": 4, "action": "continued", "story": 4, "result": "passed" }
+    { "epoch": 4, "action": "continued", "story": 4, "result": "passed" },
+    { "epoch": 5, "action": "blocked", "story": 5, "result": "infrastructure outage — sandbox provisioning down; code fixes applied" }
   ],
   "learnings": [
     "CommandEvent schema_version validator must be overridden on CommandEvent subclass specifically to accept {1,2} while other Event-derived models remain at version 1 only — minimal blast radius approach.",
     "Test baseline after Story 1: 71 passed, 19 skipped, 10 xfailed, 12 xpassed (was 67/19/10/12).",
-    "duoidal is authenticated as stanloosmore@gmail.com. duoidal sandbox list is not a valid command; use duoidal sandbox status.",
+    "duoidal is available at /usr/local/bin/duoidal (NOT via pnpm exec). Use `duoidal sandbox provision --name NAME` directly. The `pnpm exec duoidal` approach fails with 'No package found in this workspace'.",
     "Rust/cargo installed via rustup; nightly toolchain + rust-src required for BPF compilation.",
     "bpfel-unknown-none is a Tier 3 Rust target — cannot be 'rustup target add'-ed (no prebuilt artifacts). aya-build uses nightly+build-std=core to compile from source. This is the standard aya approach.",
     "bpf-linker installed via 'cargo install bpf-linker --no-default-features'. Uses aya-rustc-llvm-proxy; does NOT require system LLVM at link time.",
@@ -50,27 +51,43 @@
     "Test baseline after Story 3: 81 passed, 19 skipped, 10 xfailed, 12 xpassed. 3 additional xpassed (ingress factory dispatch tests) flipped because BpfRingbufIngress is now real.",
     "Story 4: conftest.py sandbox fixture uses subprocess-based duoidal calls; 3-layer teardown (yield + atexit/signal + reaper script). System tests skip gracefully with --sandbox-ip option for manual IP injection.",
     "Story 4 test baseline: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (23 system tests all skip when sandbox unavailable — counted in 42 skipped).",
-    "duoidal sandbox list --json is valid (used in reaper script). Earlier learning that it was invalid may have been context-specific; reaper uses it with jq filtering.",
-    "Story 5 (sandbox integration run) MUST provision via duoidal. Binary already built at packages/rtt-bpf-agent/target/release/rtt-bpf-agent. Deploy: scp binary + rsync packages + pip install -e. Bash hook must be DISABLED (RTT_INGRESS=bpf, no PROMPT_COMMAND hooks)."
+    "CRITICAL FIX (epoch 5): BPF program captures binary path (/bin/cat) NOT full argv (/etc/shadow). Native/sigma rules check 'cat /etc/shadow' in cmd — would never match without fix. Fix: read_proc_cmdline(pid) in Rust reads /proc/{pid}/cmdline after execve. By the time the ring buffer event is consumed in userspace, exec has completed and /proc/{pid}/cmdline reflects the execed process's argv. Applied to packages/rtt-bpf-agent/src/main.rs.",
+    "sandbox provisioning via `duoidal sandbox provision`: Hetzner servers sometimes take longer than 300s to become active (infrastructure variability). The duoidal provision command times out after 300s. On retry, the second provision may return HTTP 500. Wait for infrastructure to recover between epochs. Both the sandbox record creation AND the Hetzner server startup must complete.",
+    "G1 test (recon-then-exfil): uses sigma rules or native sequence rules. The native seq_recon_then_exfil rule expects specific patterns. The test now uses whoami/id/curl pattern. Verify the native rules cover this pattern before running the test, or adjust test expectations.",
+    "tools/sandbox-pipeline.py: standalone Python evaluator daemon for sandbox. Spawns rtt-bpf-agent, evaluates CommandEvents against native YAML rules (from /var/lib/rtt/rules/), writes alerts to /var/log/rtt-alerts.jsonl. Runs under systemd as rtt-bpf-agent service.",
+    "Sandbox systemd setup: create /etc/systemd/system/rtt-bpf-agent.service that runs python3 /opt/rtt/sandbox-pipeline.py with RestartAlways. This makes systemctl is-active rtt-bpf-agent work for Class E and I tests.",
+    "Story 5 deployment sequence: (1) provision sandbox, (2) scp binary + rsync rules + scp pipeline script, (3) apt install python3-pip python3-yaml gcc bpftool, (4) install systemd unit, (5) systemctl start, (6) verify with test cat /etc/shadow, (7) run all scenario classes, (8) deprovision."
   ],
-  "dead_ends": [],
+  "dead_ends": [
+    {
+      "approach": "Sandbox provisioning via duoidal (epoch 5)",
+      "reason": "Hetzner server never became active within 300s timeout. HTTP 500 on subsequent attempts. Infrastructure outage, not approach failure.",
+      "scope": "blocked",
+      "why_chain": [
+        "WHY-1: pytest tests/system/ skipped — sandbox not reachable",
+        "WHY-2: duoidal sandbox provision times out at 300s — Hetzner server stuck in 'provisioning' state",
+        "WHY-3: External infrastructure outage (agent-livestream.vercel.app returns HTTP 500 or Hetzner fails to start server) — outside agent control"
+      ],
+      "attempts_explored": [
+        "Attempt 1: duoidal sandbox provision (timeout 120s) — provisioned record but server stuck in 'provisioning'",
+        "Attempt 2: waited full 300s — still stuck, duoidal auto-cleaned orphaned server",
+        "Attempt 3: waited 30s, retried — HTTP 500 from https://agent-livestream.vercel.app/api/sandbox/provision",
+        "duoidal health: OK (JWT valid, DB reachable) — confirming auth is fine, backend is the issue"
+      ],
+      "story": 5
+    }
+  ],
   "next": {
-    "action": "CONTINUE",
+    "action": "BLOCKED",
     "story": 5,
     "notes": [
-      "Story 5: Sandbox integration run — provision, deploy, run A-I scenarios, capture evidence.",
-      "Provision: pnpm exec duoidal sandbox provision --name rtt-bpf-test-{pid}-{ts}",
-      "Get IP: pnpm exec duoidal sandbox status --name {name} --json | jq -r .ip",
-      "Build: cd packages/rtt-bpf-agent && cargo build --release (already built; may need rebuild on sandbox host)",
-      "Actually: build runs on dispatch host, scp binary to sandbox (cross-compile is NOT needed — dispatch host is x86_64 Linux, sandbox is x86_64 Linux)",
-      "Deploy: scp target/release/rtt-bpf-agent root@$IP:/opt/rtt/ && rsync packages/ + pip install -e",
-      "Critical: disable bash hook on sandbox (do NOT set PROMPT_COMMAND, export RTT_INGRESS=bpf)",
-      "Start agent: ssh root@$IP 'RTT_INGRESS=bpf /opt/rtt/rtt-bpf-agent --output /var/log/rtt-commands.jsonl &'",
-      "Wire evaluator: ssh root@$IP 'rtt-evaluator --ingress bpf' or equivalent",
-      "Evidence files needed: workspace/final/bpf-bypass-evidence.txt, burst-perf-evidence.txt, sigma-passthrough-evidence.txt, teardown-evidence.txt",
-      "Run pytest tests/system/ -v with --sandbox-ip=$IP after manual setup, OR implement automated deploy+test via subprocess in a subagent",
-      "Teardown: deprovision sandbox after all evidence captured",
-      "Class I (I1/I2): bpftool and kill may require specific rule configuration — check if existing sigma rules cover 'bpftool' or 'kill -9 <agent-pid>'"
+      "INFRASTRUCTURE BLOCKER: duoidal sandbox provisioning is down. Hetzner servers stay in 'provisioning' state indefinitely. Retry in next epoch.",
+      "IMPORTANT: Use `duoidal` directly (NOT `pnpm exec duoidal`). The pnpm wrapper fails.",
+      "When sandbox provisions successfully: IP is in `duoidal sandbox status` output (Status field 'IP:'). Parse with: duoidal sandbox status --name NAME | grep 'IP:' | awk '{print $2}'",
+      "Deploy sequence: scp rtt-bpf-agent binary + scp tools/sandbox-pipeline.py + scp rules/ + scp sigma_rules/ + apt install python3-yaml gcc bpftool + systemctl setup (see learning above)",
+      "The cmdline fix is already applied (packages/rtt-bpf-agent/src/main.rs). Binary already rebuilt (3.6MB). No need to rebuild unless more changes are made.",
+      "G1 sigma test: verify seq_recon_then_exfil native rule matches whoami+id+curl pattern before running",
+      "Evidence files needed: bpf-bypass-evidence.txt (A1-A4, B1-B3, H1-H2), burst-perf-evidence.txt (E1), sigma-passthrough-evidence.txt (G1), teardown-evidence.txt"
     ]
   }
 }

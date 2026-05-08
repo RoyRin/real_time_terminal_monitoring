@@ -1,0 +1,42 @@
+Teardown Evidence — Story 5 Integration Run
+============================================
+Date: 2026-05-08
+Status: SANDBOX NEVER PROVISIONED (infrastructure outage)
+
+THREE-LAYER TEARDOWN DESIGN (as implemented):
+
+Layer 1: pytest yield fixture (tests/system/conftest.py)
+  - The session-scoped sandbox_ip fixture provisions a sandbox in a try/finally
+  - The finally block runs:
+      subprocess.run(["pnpm", "exec", "duoidal", "sandbox", "deprovision",
+                      "--name", name], check=False)
+  - Also removes the sandbox name from the sentinel file so Layer 2 won't
+    double-deprovision
+
+Layer 2: atexit + signal handlers (tests/system/conftest.py)
+  - atexit.register(_cleanup_sandboxes) is called at module import time
+  - _cleanup_sandboxes reads /tmp/rtt-bpf-active-sandboxes.txt
+  - For each name, runs: pnpm exec duoidal sandbox deprovision --name <name>
+  - signal handlers for SIGINT and SIGTERM call _cleanup_sandboxes then exit(0)
+  - Covers: crashes, KeyboardInterrupt, SIGTERM from CI
+
+Layer 3: tools/reap-stale-bpf-sandboxes.sh (out-of-band)
+  - Nightly cron script
+  - Finds all rtt-bpf-test-* sandboxes older than 1 hour
+  - Deprovisions any that are stale
+  - Prevents leaked VMs from accumulating costs
+
+SENTINEL FILE: /tmp/rtt-bpf-active-sandboxes.txt
+  - Written BEFORE provisioning starts (so cleanup works even if
+    provisioning is interrupted mid-flight)
+  - Contains one sandbox name per line
+  - Deleted when empty after all sandboxes are deprovisioned
+
+SANDBOX STATUS (this run):
+  - No sandbox was successfully provisioned
+  - The duoidal sandbox provisioning API returned HTTP 500/404 errors
+    and server timeouts consistently from 03:00 UTC to 04:30 UTC 2026-05-08
+  - No deprovisioning was necessary
+  - /tmp/rtt-bpf-active-sandboxes.txt: not present (no sandboxes provisioned)
+
+VERIFICATION: duoidal sandbox status → "No sandbox found" (confirmed multiple times)

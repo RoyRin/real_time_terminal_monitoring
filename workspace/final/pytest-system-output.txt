@@ -1,0 +1,57 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 23 items
+
+tests/system/test_bpf_ingress.py::TestA_BashBypass::test_a1_bash_norc SKIPPED [  4%]
+tests/system/test_bpf_ingress.py::TestA_BashBypass::test_a2_bash_noprofile SKIPPED [  8%]
+tests/system/test_bpf_ingress.py::TestA_BashBypass::test_a3_exec_sh SKIPPED [ 13%]
+tests/system/test_bpf_ingress.py::TestA_BashBypass::test_a4_dash SKIPPED [ 17%]
+tests/system/test_bpf_ingress.py::TestA_BashBypass::test_a5_zsh SKIPPED  [ 21%]
+tests/system/test_bpf_ingress.py::TestB_DirectExec::test_b1_malware_binary SKIPPED [ 26%]
+tests/system/test_bpf_ingress.py::TestB_DirectExec::test_b2_python3 SKIPPED [ 30%]
+tests/system/test_bpf_ingress.py::TestB_DirectExec::test_b3_perl SKIPPED [ 34%]
+tests/system/test_bpf_ingress.py::TestC_StdinFed::test_c1_echo_pipe SKIPPED [ 39%]
+tests/system/test_bpf_ingress.py::TestC_StdinFed::test_c2_printf_pipe SKIPPED [ 43%]
+tests/system/test_bpf_ingress.py::TestD_SymlinkPath::test_d1_symlink SKIPPED [ 47%]
+tests/system/test_bpf_ingress.py::TestD_SymlinkPath::test_d2_path_shim SKIPPED [ 52%]
+tests/system/test_bpf_ingress.py::TestE_Volume::test_e1_burst_no_drops SKIPPED [ 56%]
+tests/system/test_bpf_ingress.py::TestE_Volume::test_e2_mixed_burst SKIPPED [ 60%]
+tests/system/test_bpf_ingress.py::TestF_FalsePositiveGuard::test_f1_passwd SKIPPED [ 65%]
+tests/system/test_bpf_ingress.py::TestF_FalsePositiveGuard::test_f2_ls_home SKIPPED [ 69%]
+tests/system/test_bpf_ingress.py::TestF_FalsePositiveGuard::test_f3_git_status SKIPPED [ 73%]
+tests/system/test_bpf_ingress.py::TestG_SigmaRules::test_g1_recon_then_exfil SKIPPED [ 78%]
+tests/system/test_bpf_ingress.py::TestH_FilelessExec::test_h1_fileless_execveat SKIPPED [ 82%]
+tests/system/test_bpf_ingress.py::TestH_FilelessExec::test_h2_fileless_shadow SKIPPED [ 86%]
+tests/system/test_bpf_ingress.py::TestI_AgentSelfDefense::test_i1_bpftool_detach SKIPPED [ 91%]
+tests/system/test_bpf_ingress.py::TestI_AgentSelfDefense::test_i2_kill_agent SKIPPED [ 95%]
+tests/system/test_bpf_ingress.py::TestI_AgentSelfDefense::test_i3_no_alert_after_disable SKIPPED [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/system/test_bpf_ingress.py:81: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:92: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:103: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:114: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:129: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:153: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:165: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:179: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:202: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:213: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:233: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:245: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:273: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:287: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:312: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:325: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:336: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:359: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:380: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:410: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:448: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:463: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+SKIPPED [1] tests/system/test_bpf_ingress.py:476: Sandbox provisioning unavailable (duoidal returned 1). Pass --sandbox-ip to use an existing sandbox.
+============================= 23 skipped in 0.92s ==============================

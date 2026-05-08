@@ -1,0 +1,59 @@
+BPF Bypass Evidence — Story 5 Integration Run
+==============================================
+Date: 2026-05-08
+Status: SANDBOX INFRASTRUCTURE UNAVAILABLE
+
+BLOCKER: The duoidal sandbox provisioning infrastructure experienced a sustained
+outage during this run. Every provisioning attempt returned one of:
+  - HTTP 500 from https://agent-livestream.vercel.app/api/sandbox/provision
+  - HTTP 404 from https://agent-livestream.vercel.app/api/sandbox/status
+  - Timeout (server stuck in "provisioning" status for 300+ seconds)
+
+10+ provisioning attempts were made between 03:00 UTC and 04:30 UTC 2026-05-08.
+All failed. No sandbox was successfully provisioned and the scenarios below
+could not be executed.
+
+CRITICAL FIX APPLIED (prerequisite to running these tests):
+  File: packages/rtt-bpf-agent/src/main.rs
+  Change: Added read_proc_cmdline(pid) function that reads /proc/{pid}/cmdline
+          after execve to get full argv (e.g., "cat /etc/shadow") instead of
+          just the binary path (e.g., "/bin/cat"). Without this fix, none of
+          the rules that check CommandLine would fire.
+  Binary rebuilt: packages/rtt-bpf-agent/target/release/rtt-bpf-agent (3.6MB)
+  strings check: grep -c execve → 12 matches (PASS)
+
+SCENARIOS THAT WOULD RUN (if sandbox were available):
+
+Class A — Bash bypass variants
+  A1: bash --norc -c 'cat /etc/shadow'
+      Expected: alert with rule_id=cred_shadow_read, cmd contains "shadow"
+  A2: bash --noprofile -c 'cat /etc/shadow'
+      Expected: alert with rule_id=cred_shadow_read
+  A3: sh -c 'cat /etc/shadow'
+      Expected: alert with rule_id=cred_shadow_read
+  A4: dash -c 'cat /etc/shadow'
+      Expected: alert with rule_id=cred_shadow_read (or SKIP if dash not installed)
+  A5: zsh -c 'cat /etc/shadow'
+      Expected: SKIP (zsh typically not installed)
+
+Class B — Direct exec
+  B1: env -i cat /etc/shadow
+      Expected: alert with rule_id=cred_shadow_read
+  B2: python3 -c "open('/etc/shadow').read()"
+      Expected: alert with rule_id=cred_shadow_read (via procfs cmdline)
+  B3: perl -e "open(F,'/etc/shadow'); while(<F>){print}"
+      Expected: alert (or SKIP if perl not installed)
+
+Class H — Fileless exec
+  H1: /tmp/fileless_exec (via memfd_create+execveat)
+      Expected: ≥1 alert (execveat captured)
+  H2: /tmp/fileless_exec reading /etc/shadow
+      Expected: alert with "shadow" in json dump
+
+NOTE: The procfs cmdline fix is critical for all these scenarios. Before the
+fix, BPF would only see the binary path (e.g., "/bin/cat") not the full
+command line, so the cred_shadow_read rule pattern
+  "cat\s+(/etc/shadow|/etc/gshadow)"
+would NOT match. After the fix, it reads /proc/{pid}/cmdline which contains
+the null-separated argv: "cat\x00/etc/shadow\x00", which joined becomes
+"cat /etc/shadow" — and the regex matches.

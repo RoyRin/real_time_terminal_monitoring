@@ -1,0 +1,71 @@
+{
+  "epoch": 5,
+  "story": { "id": 5, "result": "failed" },
+  "metrics": {
+    "stories_complete": 4,
+    "stories_total": 6,
+    "tests_passed": 81,
+    "tests_skipped": 42,
+    "tests_xfailed": 10,
+    "tests_xpassed": 12,
+    "system_tests_skipped": 23,
+    "regressions": 0,
+    "sandbox_provision_attempts": 3,
+    "sandbox_provision_success": 0,
+    "cmdline_fix_applied": true,
+    "binary_rebuilt": true
+  },
+  "blocker": {
+    "type": "infrastructure_outage",
+    "service": "duoidal sandbox provisioning (agent-livestream.vercel.app)",
+    "error": "Hetzner server stuck in 'provisioning' state for 300s+ on multiple attempts. HTTP 500 on subsequent provision attempts.",
+    "attempts": 3,
+    "auth_ok": true,
+    "db_ok": true
+  },
+  "code_changes": {
+    "packages/rtt-bpf-agent/src/main.rs": {
+      "change": "Added read_proc_cmdline(pid: u32) -> Option<String> that reads /proc/{pid}/cmdline to get full argv as space-joined string. Cmd field now uses this instead of just the binary path.",
+      "why": "BPF captures binary path only (/bin/cat). Sigma/native rules check 'cat /etc/shadow' in CommandLine — would never match /bin/cat. Procfs read happens after exec completes; by the time the ring buffer event is processed in userspace, /proc/{pid}/cmdline reflects the execed process argv.",
+      "risk": "Race condition: process may exit before cmdline is read. Fallback to BPF-captured filename handles this gracefully."
+    },
+    "tools/sandbox-pipeline.py": {
+      "change": "New standalone Python evaluator daemon for sandbox deployment. Spawns rtt-bpf-agent, evaluates CommandEvents against native YAML rules, writes matching alerts to /var/log/rtt-alerts.jsonl.",
+      "why": "No existing RTT daemon runs the full BPF pipeline on a sandbox. rtt-evaluate is batch-mode only. This daemon enables the integration test scenarios."
+    }
+  },
+  "learnings": [
+    "Use `duoidal` directly at /usr/local/bin/duoidal — NOT `pnpm exec duoidal` (fails with no workspace package error)",
+    "CRITICAL: BPF captures binary path only. Full argv capture requires reading /proc/{pid}/cmdline in Rust userspace. Fix applied.",
+    "Sandbox provisioning infrastructure is intermittently unavailable. The duoidal provision command times out after 300s if Hetzner server doesn't become active.",
+    "tools/sandbox-pipeline.py enables the full integration test pipeline on sandbox without requiring rtt-cli or rtt-arena packages",
+    "Epoch % 5 === 0 sanity check: approach is sound (Rust/aya BPF + procfs argv + Python consumer), no S-curve plateau, CONTINUE is appropriate once infrastructure recovers"
+  ],
+  "dead_ends": [
+    {
+      "approach": "Sandbox provisioning via duoidal sandbox provision",
+      "scope": "blocked",
+      "reason": "External infrastructure outage — Hetzner server never becomes active within 300s timeout",
+      "why_chain": [
+        "WHY-1: System tests all skip — no sandbox available",
+        "WHY-2: `duoidal sandbox provision` times out at 300s with server still in 'provisioning' state",
+        "WHY-3: External system failure (Hetzner VM provisioning backend) — outside agent control"
+      ],
+      "attempts_explored": [
+        "Attempt 1: provision with 120s timeout — record created, server stuck in provisioning",
+        "Attempt 2: waited full 300s — duoidal auto-cleaned orphaned server",
+        "Attempt 3: 30s delay + retry — HTTP 500 from provisioning endpoint",
+        "Verified: duoidal health OK (JWT valid ~9h, DB reachable) — auth/connectivity not the issue"
+      ]
+    }
+  ],
+  "next_action": "BLOCKED",
+  "next_story": 5,
+  "next_notes": [
+    "Retry sandbox provisioning when infrastructure recovers",
+    "Use `duoidal` directly (not pnpm exec)",
+    "cmdline fix already applied + binary rebuilt — no code changes needed before retry",
+    "Full deployment script exists in tools/sandbox-pipeline.py",
+    "Evidence files needed: bpf-bypass-evidence.txt, burst-perf-evidence.txt, sigma-passthrough-evidence.txt, teardown-evidence.txt"
+  ]
+}
