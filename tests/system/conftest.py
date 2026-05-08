@@ -2,13 +2,13 @@
 
 These tests require a provisioned sandbox VM running the rtt-bpf-agent. They
 are skipped by default unless either:
-  - A sandbox is auto-provisioned (default: requires pnpm/duoidal toolchain), or
+  - A sandbox is auto-provisioned (default: requires duoidal toolchain), or
   - --sandbox-ip is passed to provide a pre-existing sandbox.
 
 Three-layer teardown strategy
 ------------------------------
 Layer 1 (primary):   pytest yield-fixture cleanup — deprovisions via
-                     ``pnpm exec duoidal sandbox deprovision`` after the test
+                     ``duoidal sandbox deprovision`` after the test
                      session completes normally.
 
 Layer 2 (failsafe):  atexit handler + SIGINT/SIGTERM signal handlers that read
@@ -24,9 +24,9 @@ Layer 3 (out-of-band): See tools/reap-stale-bpf-sandboxes.sh — a nightly
 from __future__ import annotations
 
 import atexit
-import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import time
@@ -36,6 +36,29 @@ import pytest
 # Sentinel file tracks sandbox names so Layer 2 cleanup can find them
 # even if the process is interrupted.
 SENTINEL = pathlib.Path("/tmp/rtt-bpf-active-sandboxes.txt")
+
+# duoidal binary — use directly (NOT via pnpm exec, which fails in this env)
+DUOIDAL = "duoidal"
+
+
+def _parse_sandbox_ip(status_output: str) -> str | None:
+    """Parse the IP address from ``duoidal sandbox status`` text output.
+
+    The output looks like::
+
+        Sandbox: <uuid>
+          Server name: <name>
+          Status:      active
+          IP:          1.2.3.4
+          Provisioned: ...
+          Key path:    ...
+
+    Returns the IP string, or None if not yet assigned.
+    """
+    match = re.search(r"IP:\s+([\d.]+)", status_output)
+    if match:
+        return match.group(1)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -48,7 +71,7 @@ def _cleanup_sandboxes() -> None:
         names = [n.strip() for n in SENTINEL.read_text().splitlines() if n.strip()]
         for name in names:
             subprocess.run(
-                ["pnpm", "exec", "duoidal", "sandbox", "deprovision", "--name", name],
+                [DUOIDAL, "sandbox", "deprovision", "--name", name],
                 check=False,
                 capture_output=True,
             )
@@ -105,32 +128,54 @@ def sandbox_ip(request: pytest.FixtureRequest):
     existing = SENTINEL.read_text()
     SENTINEL.write_text(existing + name + "\n")
 
+    ip = None
     try:
         prov = subprocess.run(
-            ["pnpm", "exec", "duoidal", "sandbox", "provision", "--name", name],
+            [DUOIDAL, "sandbox", "provision", "--name", name],
             capture_output=True,
             text=True,
         )
         if prov.returncode != 0:
             pytest.skip(
                 f"Sandbox provisioning unavailable (duoidal returned {prov.returncode}). "
+                f"stderr: {prov.stderr[:300]}. "
                 "Pass --sandbox-ip to use an existing sandbox."
             )
 
-        result = subprocess.run(
-            ["pnpm", "exec", "duoidal", "sandbox", "status", "--name", name, "--json"],
+        # duoidal provision waits for server to become active and exits 0.
+        # Parse IP from text output — ``duoidal sandbox status`` has no --json flag.
+        status_result = subprocess.run(
+            [DUOIDAL, "sandbox", "status", "--name", name],
             capture_output=True,
             text=True,
-            check=True,
         )
-        ip = json.loads(result.stdout)["ip"]
+        ip = _parse_sandbox_ip(status_result.stdout)
+
+        if not ip:
+            # Brief retry: status may lag provision completion by a few seconds.
+            for _ in range(12):
+                time.sleep(5)
+                status_result = subprocess.run(
+                    [DUOIDAL, "sandbox", "status", "--name", name],
+                    capture_output=True,
+                    text=True,
+                )
+                ip = _parse_sandbox_ip(status_result.stdout)
+                if ip:
+                    break
+
+        if not ip:
+            pytest.skip(
+                f"Sandbox provisioned but IP not assigned after 60 s. "
+                f"Status: {status_result.stdout[:300]}"
+            )
 
         yield ip
 
     finally:
         # Layer 1: immediate teardown
         subprocess.run(
-            ["pnpm", "exec", "duoidal", "sandbox", "deprovision", "--name", name],
+            [DUOIDAL, "sandbox", "deprovision", "--name", name],
             check=False,
         )
         # Remove this name from the sentinel so Layer 2 won't double-deprovision.

@@ -408,3 +408,32 @@ Story 5 (sandbox integration run) BLOCKED by infrastructure outage — duoidal s
 - Infrastructure: duoidal sandbox provisioning infrastructure outage (scope: blocked). 3 attempts all timed out. duoidal health OK — Hetzner server startup backend is the issue.
 ---
 
+
+---
+## Epoch 6 - 2026-05-08T05:15:00Z
+
+### Summary
+Story 5 (sandbox integration run) still BLOCKED by persistent Hetzner infrastructure issue (24h+ window). Fixed 2 critical bugs in conftest.py and rewrote reaper script to match actual duoidal CLI capabilities.
+
+### Story: 5 - Sandbox integration run — provision, deploy, run A-I, capture evidence
+- **Result**: FAILED (BLOCKED — infrastructure still down)
+- **Approach**: Verified blocker status by provisioning probe sandbox (rtt-bpf-probe-64906, UUID c30d6b31), polled every 30s for 10 minutes — server never left 'provisioning' state. Successfully deprovisioned (clean exit, no resource leak).
+- **Code Improvements (preparatory for next epoch)**:
+  - `tests/system/conftest.py` — Fixed `pnpm exec duoidal` → `duoidal` (3 occurrences); fixed `--json` flag on `duoidal sandbox status` (non-existent, was causing KeyError on json.loads); added `_parse_sandbox_ip()` with regex parse of text output; added 60s retry loop for IP lag.
+  - `tools/reap-stale-bpf-sandboxes.sh` — Fixed `pnpm exec duoidal` → `duoidal`; removed non-existent `sandbox list` command; rewrote to use sentinel file (primary) + `duoidal search` (belt-and-suspenders).
+
+### Metrics
+- Stories: 4/6 complete (UNCHANGED)
+- Tests: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (no regressions)
+- conftest.py bugs fixed: 2 (would have broken Story 5 even with a working sandbox)
+- Sandbox provision probe: 1 attempt, 10+ minute wait, still stuck in provisioning
+
+### Learnings
+- `duoidal sandbox status` has NO `--json` flag — only text output available. Parse with regex `IP:\s+([\d.]+)`.
+- `duoidal sandbox list` does NOT exist. No way to enumerate all sandboxes via CLI.
+- conftest.py had 2 independent bugs pre-epoch-6. Both would have caused Story 5 to fail even with a working sandbox.
+- Hetzner provisioning stuck 24h+. Not transient. Human escalation warranted.
+
+### Dead Ends
+- Infrastructure: Hetzner sandbox provisioning persistent failure (scope: blocked). Confirmed across epochs 5 AND 6 (24h+ window). Sandbox record creates (UUID/keypair), but Hetzner never starts VM. Not a transient blip.
+---

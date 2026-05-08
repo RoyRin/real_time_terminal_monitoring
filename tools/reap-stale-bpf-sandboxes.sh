@@ -6,16 +6,14 @@
 #
 # Strategy
 # --------
-# 1. List all provisioned sandboxes via duoidal.
-# 2. Filter to names matching "rtt-bpf-test-*".
-# 3. Filter to sandboxes created more than 1 hour ago.
-# 4. Deprovision each matching sandbox.
+# 1. Read /tmp/rtt-bpf-active-sandboxes.txt (sentinel file written by conftest.py).
+# 2. For each name in the sentinel file, attempt duoidal sandbox deprovision.
+# 3. If the sentinel is absent, check duoidal search for rtt-bpf-test-* resources
+#    and deprovision any found (belt-and-suspenders for crashed agents).
 #
 # Prerequisites
 # -------------
-#   - pnpm available on PATH
-#   - duoidal plugin available (pnpm exec duoidal)
-#   - jq available on PATH for JSON parsing
+#   - duoidal available on PATH at /usr/local/bin/duoidal (NOT via pnpm exec)
 #
 # Usage
 #   ./tools/reap-stale-bpf-sandboxes.sh
@@ -29,55 +27,66 @@
 set -euo pipefail
 
 SANDBOX_PREFIX="rtt-bpf-test-"
-MAX_AGE_SECONDS=3600  # 1 hour
+SENTINEL_FILE="/tmp/rtt-bpf-active-sandboxes.txt"
+DUOIDAL="${DUOIDAL_BIN:-duoidal}"  # override via env if needed
 
 log() {
     echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*"
 }
 
-# Verify required tools are available.
-for tool in pnpm jq; do
-    if ! command -v "$tool" &>/dev/null; then
-        log "ERROR: required tool '$tool' not found on PATH — aborting"
-        exit 1
-    fi
-done
-
-log "Listing all sandboxes..."
-sandbox_json="$(pnpm exec duoidal sandbox list --json 2>/dev/null)" || {
-    log "ERROR: 'pnpm exec duoidal sandbox list --json' failed — aborting"
+# Verify duoidal is available.
+if ! command -v "$DUOIDAL" &>/dev/null; then
+    log "ERROR: duoidal not found at '$DUOIDAL' — aborting"
     exit 1
-}
-
-# Parse the JSON array; filter by name prefix and age.
-# Expected JSON schema: array of objects with at least:
-#   { "name": "...", "created_at": "<ISO-8601 timestamp>" }
-now_epoch="$(date +%s)"
+fi
 
 reaped=0
 failed=0
 
-while IFS= read -r sandbox_name; do
-    [[ -z "$sandbox_name" ]] && continue
-
-    log "Deprovisioning stale sandbox: $sandbox_name"
-    if pnpm exec duoidal sandbox deprovision --name "$sandbox_name"; then
-        log "  OK: $sandbox_name deprovisioned"
+deprovision_sandbox() {
+    local name="$1"
+    log "Deprovisioning sandbox: $name"
+    if "$DUOIDAL" sandbox deprovision --name "$name" 2>&1; then
+        log "  OK: $name deprovisioned"
         (( reaped++ )) || true
     else
-        log "  WARN: deprovision failed for $sandbox_name (may already be gone)"
+        log "  WARN: deprovision failed for $name (may already be gone)"
         (( failed++ )) || true
     fi
-done < <(
-    # Filter: name starts with prefix AND created_at is older than MAX_AGE_SECONDS
-    echo "$sandbox_json" | jq -r --arg prefix "$SANDBOX_PREFIX" --argjson max_age "$MAX_AGE_SECONDS" --argjson now "$now_epoch" '
-        .[] |
-        select(.name | startswith($prefix)) |
-        select(
-            ($now - (.created_at | fromdateiso8601)) > $max_age
-        ) |
-        .name
-    ' 2>/dev/null || true
-)
+}
+
+# Layer 3a: Read from sentinel file (fastest path — written by conftest.py).
+if [[ -f "$SENTINEL_FILE" ]]; then
+    log "Reading sentinel: $SENTINEL_FILE"
+    while IFS= read -r sandbox_name; do
+        [[ -z "$sandbox_name" ]] && continue
+        deprovision_sandbox "$sandbox_name"
+    done < "$SENTINEL_FILE"
+    rm -f "$SENTINEL_FILE"
+    log "Sentinel processed and removed."
+else
+    log "No sentinel file found at $SENTINEL_FILE."
+fi
+
+# Layer 3b: Belt-and-suspenders — search for any rtt-bpf-test-* sandboxes via
+# duoidal sandbox status probing. Tries the naming pattern used by conftest.py.
+# This handles cases where the sentinel itself was lost (agent crash before write).
+log "Probing for orphaned rtt-bpf-test-* sandboxes via duoidal..."
+# duoidal has no 'sandbox list' command; use 'duoidal search' to find resources
+# by name prefix. If this returns nothing, there are no orphans.
+orphan_names=$("$DUOIDAL" search "$SANDBOX_PREFIX" 2>/dev/null \
+    | grep -oE 'rtt-bpf-test-[0-9-]+' \
+    | sort -u \
+    || true)
+
+if [[ -n "$orphan_names" ]]; then
+    while IFS= read -r sandbox_name; do
+        [[ -z "$sandbox_name" ]] && continue
+        log "Found orphan via search: $sandbox_name"
+        deprovision_sandbox "$sandbox_name"
+    done <<< "$orphan_names"
+else
+    log "No orphaned sandboxes found via search."
+fi
 
 log "Done. Reaped: $reaped sandbox(es). Failed: $failed."

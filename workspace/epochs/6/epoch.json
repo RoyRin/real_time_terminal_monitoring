@@ -1,0 +1,57 @@
+{
+  "epoch": 6,
+  "story": {
+    "id": 5,
+    "result": "blocked",
+    "description": "Sandbox integration run — provision, deploy, run A-I, capture evidence"
+  },
+  "metrics": {
+    "stories_complete": 4,
+    "stories_total": 6,
+    "tests_passing": 81,
+    "tests_skipped": 42,
+    "tests_xfailed": 10,
+    "tests_xpassed": 12,
+    "conftest_bugs_fixed": 2,
+    "reaper_bugs_fixed": 1,
+    "sandbox_provision_attempts": 1,
+    "sandbox_provision_wait_minutes": 10,
+    "sandbox_result": "stuck_in_provisioning"
+  },
+  "blocker": {
+    "type": "INFRASTRUCTURE",
+    "scope": "blocked",
+    "description": "Hetzner server stuck in 'provisioning' state for 10+ minutes. Same pattern as epoch 5. Sandbox record creates (UUID assigned), but Hetzner never starts the VM.",
+    "attempts": [
+      "Epoch 5 attempts: 3 provision attempts, all timed out or returned HTTP 500",
+      "Epoch 6 attempt: 1 provision (name: rtt-bpf-probe-64906, UUID: c30d6b31-d020-4c2c-8021-f83cc33eb455), waited 10+ minutes polling every 30s, never became active. Deprovisioned cleanly."
+    ],
+    "duoidal_version": "0.3.23",
+    "duoidal_health": "OK (auth valid, provision record creates, IP never assigned)"
+  },
+  "code_improvements_made": [
+    "tests/system/conftest.py: Replaced 'pnpm exec duoidal' with 'duoidal' everywhere (3 occurrences). pnpm exec fails in this environment per epoch 5 learning.",
+    "tests/system/conftest.py: Fixed IP parsing — removed non-existent --json flag from 'duoidal sandbox status'. Now parses IP from text output using regex 'IP:\\s+([\\d.]+)'. Added 60s retry loop in case of post-provision lag.",
+    "tests/system/conftest.py: Added _parse_sandbox_ip() helper function with clear docstring showing expected output format.",
+    "tools/reap-stale-bpf-sandboxes.sh: Replaced 'pnpm exec duoidal' with 'duoidal'. Removed non-existent 'sandbox list --json' command. Rewrote to use sentinel file (primary path) + 'duoidal search' (belt-and-suspenders). Added DUOIDAL_BIN env override for flexibility."
+  ],
+  "test_baseline": "81 passed, 42 skipped, 10 xfailed, 12 xpassed (unchanged from epoch 5 — no regressions)",
+  "learnings": [
+    "duoidal sandbox status has NO --json flag. Only text output available. Parse with regex 'IP:\\s+([\\d.]+)'.",
+    "duoidal sandbox list does not exist as a subcommand. No way to enumerate all sandboxes via CLI. Only 'status --name NAME' for specific lookup.",
+    "conftest.py had 2 independent bugs: (1) pnpm exec wrapper, (2) --json flag on status. Both would have caused Story 5 to fail even with a working sandbox.",
+    "Hetzner provisioning appears persistently stuck across epochs 5 and 6 (>24h window). May be a systemic issue with the duoidal sandbox backend at agent-livestream.vercel.app, not a transient blip.",
+    "The probe sandbox was successfully deprovisioned (duoidal sandbox deprovision returns 0 even for stuck sandboxes). No resource leak."
+  ],
+  "next_action": "BLOCKED",
+  "next_story": 5,
+  "next_notes": [
+    "INFRASTRUCTURE BLOCKER: Hetzner sandbox provisioning stuck in 'provisioning' for 10+ minutes. Now confirmed across epochs 5 AND 6 (>24h+ window). This is not transient.",
+    "conftest.py bugs have been fixed in epoch 6. When sandbox provisions, the fixture should work correctly now.",
+    "Try 'duoidal sandbox provision --force' in case there's a stale local entry causing routing issues.",
+    "If still stuck: try 'duoidal health' to check overall system health, then surface as definitive human escalation.",
+    "Deploy sequence (unchanged): scp binary + rsync rules + scp pipeline script + apt install + systemd setup",
+    "The binary is already built (3.6MB). The cmdline fix is already applied.",
+    "G1 sigma test: whoami+id+curl sequence should match seq_recon_then_exfil native rule. Verify before running."
+  ]
+}
