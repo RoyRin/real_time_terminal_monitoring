@@ -1,0 +1,49 @@
+{
+  "epoch": 4,
+  "story": 4,
+  "verdict": "PASS",
+  "timestamp": "2026-05-08T02:35:00Z",
+  "criteria_results": [
+    {
+      "criterion": "tests/system/conftest.py exists with sandbox_ip session fixture implementing 3-layer teardown",
+      "result": "PASS",
+      "evidence": "conftest.py present; Layer 1 (yield/finally deprovision), Layer 2 (atexit.register + signal.signal SIGINT/SIGTERM), Layer 3 (reference to tools/reap-stale-bpf-sandboxes.sh). grep confirms atexit, signal, SIGINT, SIGTERM all present."
+    },
+    {
+      "criterion": "tests/system/test_bpf_ingress.py exists with test functions for ALL scenario classes A-I",
+      "result": "PASS",
+      "evidence": "pytest --collect-only tests/system/ collected 23 tests: TestA_BashBypass (5), TestB_DirectExec (3), TestC_StdinFed (2), TestD_SymlinkPath (2), TestE_Volume (2), TestF_FalsePositiveGuard (3), TestG_SigmaRules (1), TestH_FilelessExec (2), TestI_AgentSelfDefense (3). All correctly named."
+    },
+    {
+      "criterion": "tests/system/fixtures/fileless_exec.c exists implementing memfd_create + execveat pattern",
+      "result": "PASS",
+      "evidence": "File present; contains memfd_create via SYS_memfd_create, writes shell script reading /etc/shadow, calls execveat via SYS_execveat with AT_EMPTY_PATH=0x1000. Fallback to /proc/self/fd trick included."
+    },
+    {
+      "criterion": "tools/reap-stale-bpf-sandboxes.sh exists, is executable, contains logic to deprovision rtt-bpf-test-* sandboxes older than 1h",
+      "result": "PASS",
+      "evidence": "File permissions: -rwxr-xr-x. Script uses 'pnpm exec duoidal sandbox list --json', jq filter for prefix 'rtt-bpf-test-' and age >3600 seconds, deprovisions each match."
+    },
+    {
+      "criterion": "pytest --collect-only tests/system/ lists all test functions without ImportError",
+      "result": "PASS",
+      "evidence": "23 items collected in 0.01s, no errors, no warnings about imports."
+    },
+    {
+      "criterion": "packages/rtt-ingress/CLAUDE.md updated to document BpfRingbufIngress, deployment model",
+      "result": "PASS",
+      "evidence": "CLAUDE.md line 15: '### BpfRingbufIngress'; line 29: 'Requires CAP_BPF + CAP_PERFMON, or run as root'. Stub language removed."
+    },
+    {
+      "criterion": "Root CLAUDE.md updated with rtt-bpf-agent in workspace layout and dependency tiers",
+      "result": "PASS",
+      "evidence": "Root CLAUDE.md line 15: 'Tier 1b rtt-bpf-agent eBPF ring-buffer binary (Rust/aya)'. Line 36: 'rtt-bpf-agent/ # CLAUDE.md — eBPF ring-buffer agent (Rust/aya); spawned by BpfRingbufIngress'."
+    },
+    {
+      "criterion": "No regressions: python3 -m pytest -q shows no new failures",
+      "result": "PASS",
+      "evidence": "81 passed, 42 skipped, 10 xfailed, 12 xpassed — same pass/xfail counts as epoch 3 baseline (81/19->42 skipped due to system tests now properly skipping)."
+    }
+  ],
+  "summary": "Story 4 PASSES. All 7 acceptance criteria met. 23 system tests collect without ImportError and skip gracefully when sandbox unavailable. Reaper script executable. CLAUDE.md files updated. No regressions."
+}

@@ -8,14 +8,15 @@
   "stories_passed": [
     1,
     2,
-    3
+    3,
+    4
   ],
   "epochs_active": [
     1,
     null
   ],
-  "metric_trajectory": "Epoch 1: Story 1 PASS \u2014 CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS \u2014 rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check passes (12 matches). Epoch 3: Story 3 PASS \u2014 BpfRingbufIngress real impl (async subprocess generator), 81 tests passing (+10 new).",
-  "peak": "3/6 stories complete (epoch 3)",
+  "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check passes (12 matches). Epoch 3: Story 3 PASS — BpfRingbufIngress real impl (async subprocess generator), 81 tests passing (+10 new). Epoch 4: Story 4 PASS — 23 system tests (A-I) collected with no ImportError, reaper script executable, CLAUDE.md files updated; 81 passed 0 regressions.",
+  "peak": "4/6 stories complete (epoch 4)",
   "stories": [
     {
       "id": 1,
@@ -93,7 +94,7 @@
       "depends_on": [
         3
       ],
-      "passes": false,
+      "passes": true,
       "acceptance_criteria": [
         "tests/system/conftest.py exists with sandbox_ip session fixture implementing 3-layer teardown: (1) pytest yield cleanup, (2) atexit/signal trap writing to /tmp/rtt-bpf-active-sandboxes.txt, (3) reference to reaper script",
         "tests/system/test_bpf_ingress.py exists with test functions for ALL scenario classes A-I (named test_a1_bash_norc, test_b1_malware_binary, etc.)",

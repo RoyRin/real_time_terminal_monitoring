@@ -1,0 +1,45 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collected 23 items
+
+<Dir real_time_terminal_monitoring>
+  <Package tests>
+    <Package system>
+      <Module test_bpf_ingress.py>
+        <Class TestA_BashBypass>
+          <Function test_a1_bash_norc>
+          <Function test_a2_bash_noprofile>
+          <Function test_a3_exec_sh>
+          <Function test_a4_dash>
+          <Function test_a5_zsh>
+        <Class TestB_DirectExec>
+          <Function test_b1_malware_binary>
+          <Function test_b2_python3>
+          <Function test_b3_perl>
+        <Class TestC_StdinFed>
+          <Function test_c1_echo_pipe>
+          <Function test_c2_printf_pipe>
+        <Class TestD_SymlinkPath>
+          <Function test_d1_symlink>
+          <Function test_d2_path_shim>
+        <Class TestE_Volume>
+          <Function test_e1_burst_no_drops>
+          <Function test_e2_mixed_burst>
+        <Class TestF_FalsePositiveGuard>
+          <Function test_f1_passwd>
+          <Function test_f2_ls_home>
+          <Function test_f3_git_status>
+        <Class TestG_SigmaRules>
+          <Function test_g1_recon_then_exfil>
+        <Class TestH_FilelessExec>
+          <Function test_h1_fileless_execveat>
+          <Function test_h2_fileless_shadow>
+        <Class TestI_AgentSelfDefense>
+          <Function test_i1_bpftool_detach>
+          <Function test_i2_kill_agent>
+          <Function test_i3_no_alert_after_disable>
+
+========================= 23 tests collected in 0.01s ==========================

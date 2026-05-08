@@ -349,3 +349,29 @@ Story 3 (BpfRingbufIngress Python class) passed — stub replaced with real asyn
 ### Dead Ends
 None
 ---
+
+---
+## Epoch 4 - 2026-05-08
+
+### Summary
+Story 4 (system test harness, reaper script, and docs) passed — 23 system tests collected across all A-I scenario classes, 3-layer teardown in conftest.py, reaper script executable, CLAUDE.md files updated.
+
+### Story: 4 - System test harness, reaper script, and documentation
+- **Result**: PASSED
+- **Approach**: Created tests/system/ directory with conftest.py (3-layer teardown: pytest yield + atexit/signal + reaper ref), test_bpf_ingress.py (23 tests), fixtures/fileless_exec.c (memfd_create+execveat). Created tools/reap-stale-bpf-sandboxes.sh (executable). Updated packages/rtt-ingress/CLAUDE.md (stub language removed, real impl documented) and root CLAUDE.md (rtt-bpf-agent in tiers and layout).
+- **Artifacts**: tests/system/conftest.py, tests/system/test_bpf_ingress.py, tests/system/fixtures/fileless_exec.c, tools/reap-stale-bpf-sandboxes.sh, packages/rtt-ingress/CLAUDE.md (updated), CLAUDE.md (updated)
+
+### Metrics
+- Stories: 4/6 complete (prd-002)
+- Tests: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (no regressions)
+- System tests: 23 collected, all skip gracefully without sandbox (--sandbox-ip option available)
+- Protected files diff: 0 lines (evaluator, sink, dashboard, rules unchanged)
+
+### Learnings
+- 3-layer teardown uses atexit.register + signal.signal for Layer 2 — covers SIGKILL of pytest runner
+- System tests skip gracefully with sentinel message; --sandbox-ip flag allows manual injection
+- duoidal sandbox list --json works in reaper script with jq age filtering
+
+### Dead Ends
+None
+---

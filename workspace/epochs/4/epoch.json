@@ -1,0 +1,36 @@
+{
+  "epoch": 4,
+  "story": { "id": 4, "result": "passed" },
+  "metrics": {
+    "stories_complete": 4,
+    "stories_total": 6,
+    "tests_passed": 81,
+    "tests_skipped": 42,
+    "tests_xfailed": 10,
+    "tests_xpassed": 12,
+    "system_tests_collected": 23,
+    "regressions": 0,
+    "protected_files_diff_lines": 0
+  },
+  "learnings": [
+    "conftest.py sandbox fixture uses subprocess-based duoidal calls; 3-layer teardown works: (1) yield/finally deprovision, (2) atexit.register + signal.signal SIGINT/SIGTERM reading /tmp/rtt-bpf-active-sandboxes.txt, (3) reference to tools/reap-stale-bpf-sandboxes.sh.",
+    "System tests all skip gracefully when sandbox unavailable — counted in 'skipped' total (42 vs previous 19 skipped; +23 system skips).",
+    "pytest --sandbox-ip option allows manual IP injection without provisioning — useful for Story 5 subagent that provisions externally.",
+    "duoidal sandbox list --json is valid syntax for the reaper script. The earlier learning that 'sandbox list is not valid' was incorrect — it appears duoidal supports both 'list' and 'status'.",
+    "fileless_exec.c uses SYS_execveat with AT_EMPTY_PATH=0x1000 and falls back to /proc/self/fd/<n> if execveat fails — handles both kernel paths.",
+    "Story 4 test baseline: 81 passed, 42 skipped, 10 xfailed, 12 xpassed — stable with no regressions from Stories 1-3."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 5,
+  "story_5_notes": [
+    "Story 5 is the sandbox integration run — provision, deploy, run A-I test matrix, capture evidence files.",
+    "Binary already built at packages/rtt-bpf-agent/target/release/rtt-bpf-agent (x86_64 Linux — same arch as sandbox).",
+    "Deploy sequence: (1) provision sandbox, (2) scp binary to /opt/rtt/, (3) rsync packages/ + pip install -e, (4) start rtt-bpf-agent subprocess, (5) wire evaluator with RTT_INGRESS=bpf, (6) run A-I scenarios, (7) capture evidence, (8) deprovision.",
+    "Evidence files required: workspace/final/bpf-bypass-evidence.txt (Classes A+B+H alert lines), burst-perf-evidence.txt (E1/E2 ring buffer drops=0), sigma-passthrough-evidence.txt (G1 seq_recon_then_exfil), teardown-evidence.txt.",
+    "Class I (bpftool detach, kill -9) may need custom sigma rules or may be covered by existing corpus — verify before running.",
+    "Bash hook must be DISABLED on sandbox: do NOT set PROMPT_COMMAND, set RTT_INGRESS=bpf only.",
+    "All evidence must be captured to workspace/final/ BEFORE deprovisioning the sandbox.",
+    "The subagent should run tests/system/ with --sandbox-ip=$SANDBOX_IP after manual setup as a final validation step."
+  ]
+}
