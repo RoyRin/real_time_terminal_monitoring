@@ -1,0 +1,57 @@
+{
+  "epoch": 1,
+  "status": "completed",
+  "goal": "RTT — BPF Observe-Only Ingress Agent (PR-C): Land a kernel-level BPF agent capturing execve/execveat syscalls into a ring buffer, plus BpfRingbufIngress Python class yielding CommandEvent objects.",
+  "active_prd": "prd-002",
+  "prds": {
+    "prd-001": {
+      "status": "candidate",
+      "stories_passed": [],
+      "epochs_active": [],
+      "metric_trajectory": "",
+      "peak": ""
+    },
+    "prd-002": {
+      "status": "active",
+      "stories_passed": [1],
+      "epochs_active": [1, null],
+      "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing.",
+      "peak": "1/6 stories complete (epoch 1)"
+    },
+    "prd-003": {
+      "status": "candidate",
+      "stories_passed": [],
+      "epochs_active": [],
+      "metric_trajectory": "",
+      "peak": ""
+    }
+  },
+  "current_story": 2,
+  "stuck_count": 0,
+  "history": [
+    { "epoch": 1, "action": "bootstrapped", "story": null, "result": "prd-002 selected as active" },
+    { "epoch": 1, "action": "continued", "story": 1, "result": "passed" }
+  ],
+  "learnings": [
+    "CommandEvent schema_version validator must be overridden on CommandEvent subclass specifically to accept {1,2} while other Event-derived models remain at version 1 only — minimal blast radius approach.",
+    "Test baseline after Story 1: 71 passed, 19 skipped, 10 xfailed, 12 xpassed (was 67/19/10/12).",
+    "duoidal is authenticated as stanloosmore@gmail.com. duoidal sandbox list is not a valid command; use duoidal sandbox status.",
+    "Rust/cargo not installed yet — needed for Story 2. Install via rustup.",
+    "Kernel 6.8.0-110-generic (BPF/BTF capable). This is the current dispatch host — Story 2 (Rust build) can run here but Story 5 (integration tests) MUST use a separate sandbox.",
+    "oversight skill is not available in this environment — perform manual blind validation against each acceptance criterion."
+  ],
+  "dead_ends": [],
+  "next": {
+    "action": "CONTINUE",
+    "story": 2,
+    "notes": [
+      "Story 2: Build rtt-bpf-agent Rust package with embedded BPF program.",
+      "Must install rustup + bpfel-unknown-none target first.",
+      "Must attach to BOTH execve AND execveat tracepoints.",
+      "build.rs must embed BPF object via include_bytes! (single binary, no separate .o file).",
+      "Verify embedding: strings target/release/rtt-bpf-agent | grep -q 'execve'",
+      "packages/rtt-bpf-agent/CLAUDE.md must contain all 6 required documentation sections.",
+      "Story 2 can be done on dispatch host (no sandbox needed for build verification)."
+    ]
+  }
+}
