@@ -1,0 +1,30 @@
+{
+  "epoch": 3,
+  "story": { "id": 3, "result": "passed" },
+  "metrics": {
+    "stories_complete": 3,
+    "stories_total": 6,
+    "tests_passed": 81,
+    "tests_skipped": 19,
+    "tests_xfailed": 10,
+    "tests_xpassed": 12,
+    "new_tests_added": 10,
+    "protected_files_diff_lines": 0
+  },
+  "learnings": [
+    "BpfRingbufIngress.stream_events() implemented as async def + async generator using asyncio.get_event_loop().run_in_executor(None, proc.stdout.readline) — avoids blocking the event loop while reading subprocess stdout.",
+    "agent_path resolution order: explicit arg > RTT_BPF_AGENT_PATH env var > /opt/rtt/rtt-bpf-agent (default).",
+    "Existing xfail test test_bpf_stub_raises_not_implemented was updated to test_bpf_ingress_is_alive_false_before_start since stub is now real implementation.",
+    "3 factory dispatch xfails flipped to xpassed now that BpfRingbufIngress is real — these were waiting for the implementation.",
+    "Test suite grew from 71 to 81 passed (+10 new BpfRingbufIngress tests).",
+    "Protected files diff remains empty — evaluator, sink, dashboard, and rules are untouched."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "story_4_notes": [
+    "Story 4 needs: tests/system/conftest.py (3-layer teardown), tests/system/test_bpf_ingress.py (A-I scenarios), tests/system/fixtures/fileless_exec.c (memfd+execveat), tools/reap-stale-bpf-sandboxes.sh, CLAUDE.md updates.",
+    "No sandbox needed for Story 4 — just test infrastructure files. pytest --collect-only tests/system/ must pass.",
+    "conftest.py writes sandbox name to /tmp/rtt-bpf-active-sandboxes.txt sentinel; signal trap + atexit handler reads it for cleanup.",
+    "All test scenarios must be skip-aware: if sandbox_ip fixture is None/unreachable, skip gracefully."
+  ]
+}

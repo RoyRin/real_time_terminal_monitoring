@@ -12,11 +12,23 @@ Tier 1 package providing the IngressClient protocol and implementations for read
 - Malformed lines (bad JSON or schema violations) are skipped; `INVALID_INGRESS_EVENTS_REJECTED` counter incremented
 - Selected when `RTT_INGRESS=bash` (default)
 
-### BpfRingbufIngress (stub)
-- STUB ONLY — raises `NotImplementedError` when `stream_events()` is iterated
-- Placeholder for the future BPF ring-buffer agent
+### BpfRingbufIngress
+- Real implementation using the `rtt-bpf-agent` eBPF binary
 - Selected when `RTT_INGRESS=bpf`
-- Full implementation tracked in `workspace/goal-rtt-bpf-agent.md`
+- **How it works:**
+  1. Starts `rtt-bpf-agent` as a subprocess
+  2. Reads newline-delimited JSON from the agent's stdout
+  3. Validates each line as a `CommandEvent` (schema version 2)
+  4. Yields validated events to the evaluator pipeline
+- **Agent path resolution** (first match wins):
+  1. Explicit path passed as constructor argument
+  2. `RTT_BPF_AGENT_PATH` environment variable
+  3. `/opt/rtt/rtt-bpf-agent` (default install location)
+- **Deployment model:**
+  - Requires Linux kernel ≥ 6.x (for full BTF + ring-buffer support)
+  - Requires `CAP_BPF` + `CAP_PERFMON`, or run as root
+  - Intended to run as a root daemon (e.g., via systemd unit `rtt-bpf-agent.service`)
+  - The rtt-bpf-agent binary is built from `packages/rtt-bpf-agent/` (Rust + aya)
 
 ## Contract with hooks/rtt_hook.sh
 `hooks/rtt_hook.sh` is the bash-side producer that writes to `commands.jsonl` and `diffs.jsonl`. The ingress reads (never writes) these files. `LocalFileSink` also reads these files via `read_commands()`/`read_diffs()`.

@@ -2,7 +2,7 @@
 
 Provides the IngressClient protocol and implementations for reading RTT events
 from the bash hook's JSONL files (BashHookIngress) or a BPF ring buffer
-(BpfRingbufIngress, stub only).
+(BpfRingbufIngress).
 
 Invalid lines (bad JSON or schema violations) are skipped and the module-level
 INVALID_INGRESS_EVENTS_REJECTED counter is incremented.
@@ -11,7 +11,9 @@ INVALID_INGRESS_EVENTS_REJECTED counter is incremented.
 from __future__ import annotations
 
 import json
-from typing import AsyncIterator, Protocol, Union, runtime_checkable
+import os
+import subprocess
+from typing import AsyncIterator, Optional, Protocol, Union, runtime_checkable
 
 from pydantic import ValidationError
 
@@ -94,22 +96,65 @@ class BashHookIngress:
 
 
 # ---------------------------------------------------------------------------
-# BpfRingbufIngress (stub)
+# BpfRingbufIngress
 # ---------------------------------------------------------------------------
 
 
 class BpfRingbufIngress:
-    """Stub implementation. BPF agent is not yet implemented."""
+    """Reads RTT events from the rtt-bpf-agent subprocess.
 
-    async def stream_events(self):  # type: ignore[override]
-        raise NotImplementedError(
-            "BPF agent not yet implemented; tracked in workspace/goal-rtt-bpf-agent.md"
+    The agent writes CommandEvent JSON lines to stdout. This class starts
+    the agent as a subprocess, reads lines, validates them as CommandEvent,
+    and yields them.
+    """
+
+    def __init__(self, agent_path: Optional[str] = None) -> None:
+        self._agent_path = (
+            agent_path
+            or os.environ.get("RTT_BPF_AGENT_PATH")
+            or "/opt/rtt/rtt-bpf-agent"
         )
-        # Unreachable: makes this an async generator function so Protocol is satisfied
-        yield  # noqa: unreachable
+        self._proc: Optional[subprocess.Popen] = None  # type: ignore[type-arg]
+
+    async def stream_events(self) -> AsyncIterator[CommandEvent]:
+        """Start rtt-bpf-agent subprocess, read JSON lines, yield CommandEvent objects.
+
+        Lines failing JSON or Pydantic validation are skipped with counter increment.
+        """
+        global INVALID_INGRESS_EVENTS_REJECTED
+        import asyncio
+
+        loop = asyncio.get_event_loop()
+        self._proc = subprocess.Popen(
+            [self._agent_path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+
+        while True:
+            line = await loop.run_in_executor(None, self._proc.stdout.readline)
+            if not line:  # EOF
+                break
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+                event = CommandEvent.model_validate(obj)
+                yield event
+            except Exception:
+                INVALID_INGRESS_EVENTS_REJECTED += 1
 
     def is_alive(self) -> bool:
-        return False
+        """Return True if the agent subprocess is running."""
+        return self._proc is not None and self._proc.poll() is None
+
+    def stop(self) -> None:
+        """Terminate the agent subprocess gracefully."""
+        if self._proc is not None and self._proc.poll() is None:
+            self._proc.terminate()
+            self._proc.wait()
 
 
 # ---------------------------------------------------------------------------

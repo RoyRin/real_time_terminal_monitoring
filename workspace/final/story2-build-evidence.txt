@@ -1,0 +1,50 @@
+=== Story 2 Build Evidence ===
+Date: 2026-05-08
+
+--- 1. Package directory contents ---
+packages/rtt-bpf-agent/: CLAUDE.md, Cargo.lock, Cargo.toml, bpf-programs/, build.rs, src/, target/
+
+--- 2. BPF toolchain status ---
+NOTE: bpfel-unknown-none is a Tier 3 target with no prebuilt rustup artifacts.
+      Cannot be installed via 'rustup target add'. This is expected for ALL aya projects.
+      aya-build uses nightly + build-std=core to compile from source instead.
+      Equivalent requirement: nightly toolchain + rust-src component installed.
+
+rustup toolchain list:
+  stable-x86_64-unknown-linux-gnu (active, default)
+  nightly-x86_64-unknown-linux-gnu
+
+rust-src component (nightly): installed
+
+--- 3. cargo build --release ---
+Exit code: 0
+Output: Finished `release` profile [optimized] target(s)
+
+--- 4. Binary exists ---
+-rwxr-xr-x 2 agent agent 3.5M packages/rtt-bpf-agent/target/release/rtt-bpf-agent
+
+--- 5. strings | grep execve ---
+sys_enter_execve         (BPF function name embedded in binary)
+sys_enter_execveat       (BPF function name embedded in binary)
+Count: 12 matches
+
+--- 6. Single binary, no .o file required at runtime ---
+BPF object embedded via include_bytes! in src/main.rs (aya-build builds to OUT_DIR)
+
+--- 7. BPF tracepoint functions in bpf-programs/src/main.rs ---
+#[tracepoint] pub fn sys_enter_execve(ctx: TracePointContext) -> u32   ← execve
+#[tracepoint] pub fn sys_enter_execveat(ctx: TracePointContext) -> u32 ← execveat
+Both present: YES
+
+--- 8. CLAUDE.md sections ---
+## Why aya                   ✓
+## Observe-only (not BPF-LSM) ✓
+## Deployment model           ✓
+## Threat model addressed     ✓
+## Threat model NOT addressed ✓
+## Reaper schedule            ✓
+
+--- 9. Test suite (regression check) ---
+71 passed, 19 skipped, 10 xfailed, 12 xpassed (baseline unchanged)
+
+=== ALL CRITERIA PASSED ===

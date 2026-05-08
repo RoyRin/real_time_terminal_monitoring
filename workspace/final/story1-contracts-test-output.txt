@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 14 items
+
+tests/contracts/test_alert_enforcement.py::test_malformed_command_event_increments_counter PASSED [  7%]
+tests/contracts/test_alert_enforcement.py::test_malformed_alert_increments_counter PASSED [ 14%]
+tests/contracts/test_alert_enforcement.py::test_bad_yaml_rule_raises_with_file_path PASSED [ 21%]
+tests/contracts/test_alert_enforcement.py::test_oversized_command_event_validated_quickly PASSED [ 28%]
+tests/contracts/test_alert_enforcement.py::test_concurrent_append_to_commands_jsonl PASSED [ 35%]
+tests/contracts/test_command_event_v2.py::test_v2_event_round_trip PASSED [ 42%]
+tests/contracts/test_command_event_v2.py::test_v1_style_event_round_trip PASSED [ 50%]
+tests/contracts/test_command_event_v2.py::test_schema_version_1_still_accepted PASSED [ 57%]
+tests/contracts/test_command_event_v2.py::test_schema_version_2_accepted PASSED [ 64%]
+tests/contracts/test_contracts_present.py::test_contracts_export_core_types PASSED [ 71%]
+tests/contracts/test_contracts_present.py::test_contracts_export_paths PASSED [ 78%]
+tests/contracts/test_contracts_present.py::test_rttpaths_env_override PASSED [ 85%]
+tests/contracts/test_contracts_present.py::test_alert_has_required_fields SKIPPED [ 92%]
+tests/contracts/test_sigma_alert_ts_canonical.py::test_sigma_alert_ts_round_trips_through_alert_model PASSED [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/contracts/test_contracts_present.py:69: Alert is not a stdlib dataclass; inspect via instance test instead.
+======================== 13 passed, 1 skipped in 0.28s =========================

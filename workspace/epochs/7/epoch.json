@@ -1,0 +1,48 @@
+{
+  "epoch": 7,
+  "story": { "id": 5, "result": "blocked" },
+  "metrics": {
+    "stories_complete": 4,
+    "stories_total": 6,
+    "test_baseline": "81 passed, 42 skipped, 10 xfailed, 12 xpassed",
+    "sandbox_attempts_epoch7": 2,
+    "sandbox_max_wait_seconds": 480,
+    "sandbox_status": "stuck_in_provisioning"
+  },
+  "sandbox_attempts": [
+    {
+      "name": "rtt-bpf-test-1778218019-65629",
+      "uuid": "098e4071-bef4-4738-b2d8-1b7ba2993c11",
+      "provisioned_at": "2026-05-08T05:27:05.711Z",
+      "status_after_3min_poll": "provisioning",
+      "deprovisioned": true
+    },
+    {
+      "name": "rtt-bpf-1778218380",
+      "uuid": "d36acc16-5713-4a3f-a11b-93a2eecc657f",
+      "provisioned_at": "2026-05-08T05:33:05.437Z",
+      "flags_tried": ["--force"],
+      "status_after_8min_poll": "provisioning",
+      "deprovisioned": true
+    }
+  ],
+  "blocker_confirmation": {
+    "duration": "confirmed across epochs 5, 6, 7 — at minimum 24+ hours",
+    "symptom": "Hetzner server created (UUID assigned, keypair generated) but never transitions from 'provisioning' to 'active'. IP never assigned.",
+    "duoidal_health": "ok (DB ok, JWT valid 29733s, scope ok)",
+    "attempts_this_epoch": 2,
+    "flags_tried": ["default", "--force"],
+    "conclusion": "External Hetzner infrastructure failure — not fixable by agent"
+  },
+  "learnings": [
+    "Sandbox provisioning (duoidal) is a true hard blocker — 3 consecutive epochs, confirmed multiple attempts per epoch, Hetzner never transitions from provisioning state",
+    "duoidal health shows all OK (DB, JWT, scope) — the failure is at Hetzner VM allocation level, not auth/network",
+    "All code is ready: CommandEvent v2, BPF agent binary, BpfRingbufIngress, full test infrastructure — only blocked on execution environment",
+    "--force flag does not help — same provisioning stuck state"
+  ],
+  "dead_ends": [
+    "Sandbox provisioning (Hetzner/duoidal): 3 epochs, multiple attempts, --force flag — still stuck in provisioning. External infrastructure failure outside agent control."
+  ],
+  "next_action": "BLOCKED",
+  "human_action_required": "Hetzner sandbox provisioning is broken. Three consecutive epochs (5, 6, 7) all fail with server stuck in 'provisioning' state indefinitely. Options: (1) Fix the duoidal/Hetzner backend, (2) Provide an alternative sandbox IP directly via SANDBOX_IP env var or conftest.py override, (3) Use a manual VM provisioned outside duoidal. All code is ready — only the execution environment is missing."
+}

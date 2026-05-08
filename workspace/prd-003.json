@@ -1,0 +1,75 @@
+{
+  "id": "prd-003",
+  "title": "Aggressive: 4 Large Stories",
+  "description": "Aggressive approach with 4 large stories. Fewer handoffs but higher risk per story. Story 1 does contract + Rust scaffold, Story 2 does full BPF program + Python consumer, Story 3 does test harness + sandbox run, Story 4 does docs + PR.",
+  "approach": "Compress to 4 stories. Each story touches multiple deliverables. Faster if everything works; harder to debug when something breaks.",
+  "rationale": "Alternative: fewer epochs needed if work goes smoothly. However, each story failure loses more invested work. Better if team has aya experience; risky for first-time BPF implementation.",
+  "status": "candidate",
+  "stories_passed": [],
+  "epochs_active": [],
+  "metric_trajectory": "",
+  "peak": "",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Foundation: CommandEvent extension + Rust scaffold + aya toolchain",
+      "description": "In one epoch: extend CommandEvent v2 fields, set up Rust workspace, install aya toolchain, write build.rs, verify cargo build produces binary.",
+      "priority": "P0",
+      "depends_on": [],
+      "passes": false,
+      "acceptance_criteria": [
+        "CommandEvent has pid, resolved_path, exit_code optional fields; schema_version accepts 1 and 2",
+        "packages/rtt-bpf-agent/ exists with Cargo.toml, build.rs, bpf-programs/ subpackage",
+        "bpfel-unknown-none target installed via rustup",
+        "cargo build --release in packages/rtt-bpf-agent/ succeeds",
+        "New contract tests pass; existing tests show no regressions"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Foundation layer; wide scope means higher epoch risk" }
+    },
+    {
+      "id": 2,
+      "title": "BPF program + BpfRingbufIngress implementation",
+      "description": "Full BPF program with execve+execveat tracepoints, ring buffer, CommandEvent JSON output. Plus real Python BpfRingbufIngress replacing stub.",
+      "priority": "P0",
+      "depends_on": [1],
+      "passes": false,
+      "acceptance_criteria": [
+        "BPF program attaches to execve AND execveat; strings check shows section marker",
+        "BpfRingbufIngress.stream_events() yields CommandEvent objects from agent stdout",
+        "RTT_INGRESS=bpf routes to real implementation",
+        "Unit tests for BpfRingbufIngress pass"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Core implementation; high risk due to BPF complexity" }
+    },
+    {
+      "id": 3,
+      "title": "Test harness + full sandbox integration run",
+      "description": "Write conftest.py, test_bpf_ingress.py, reaper script, fileless_exec.c fixture. Then provision sandbox, deploy, run all A-I scenarios, capture all evidence files.",
+      "priority": "P0",
+      "depends_on": [2],
+      "passes": false,
+      "acceptance_criteria": [
+        "tests/system/conftest.py with 3-layer teardown exists",
+        "tests/system/test_bpf_ingress.py covers all A-I scenarios",
+        "All workspace/final/ evidence files populated from sandbox run",
+        "Sandbox deprovisioned after run"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Integration evidence; heavy story, may need retry epoch" }
+    },
+    {
+      "id": 4,
+      "title": "Documentation + PR",
+      "description": "Update all CLAUDE.md files. Open PR with full 16-criteria checklist. Verify no regressions.",
+      "priority": "P1",
+      "depends_on": [3],
+      "passes": false,
+      "acceptance_criteria": [
+        "All CLAUDE.md files updated per criteria 15-16",
+        "PR opened with full checklist",
+        "No regressions in existing tests",
+        "No leaked sandboxes"
+      ],
+      "expected_impact": { "priority": "P1", "description": "Final delivery; relatively safe" }
+    }
+  ]
+}

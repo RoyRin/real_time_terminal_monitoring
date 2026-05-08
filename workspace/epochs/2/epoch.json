@@ -1,0 +1,77 @@
+{
+  "epoch": 2,
+  "story": { "id": 2, "result": "passed" },
+  "metrics": {
+    "stories_complete": 2,
+    "stories_total": 6,
+    "stories_percent": 33.3,
+    "test_count_passed": 71,
+    "test_count_skipped": 19,
+    "test_count_xfailed": 10,
+    "test_count_xpassed": 12,
+    "test_regressions": 0,
+    "binary_size_bytes": 3606040,
+    "bpf_strings_execve_matches": 12
+  },
+  "story_summary": {
+    "id": 2,
+    "title": "Build rtt-bpf-agent Rust package with embedded BPF program",
+    "result": "passed",
+    "approach": "Created packages/rtt-bpf-agent/ as a Cargo workspace with two members: (1) userspace binary crate and (2) BPF crate (bpf-programs/). build.rs uses aya-build 0.1 with Toolchain::Nightly to cross-compile BPF to bpfel-unknown-none using build-std=core. BPF object embedded via include_bytes!(concat!(env!(\"OUT_DIR\"), \"/bpf-programs\")). BPF program uses #[tracepoint] on both sys_enter_execve and sys_enter_execveat. Userspace reads ring buffer with tokio AsyncFd, emits CommandEvent JSON lines to stdout.",
+    "artifacts": [
+      "packages/rtt-bpf-agent/Cargo.toml (workspace + userspace binary)",
+      "packages/rtt-bpf-agent/Cargo.lock",
+      "packages/rtt-bpf-agent/build.rs (aya-build nightly compilation)",
+      "packages/rtt-bpf-agent/.cargo/config.toml (bpf-linker as linker for bpfel-unknown-none)",
+      "packages/rtt-bpf-agent/src/main.rs (userspace: load BPF, read ring buf, emit JSON)",
+      "packages/rtt-bpf-agent/bpf-programs/Cargo.toml",
+      "packages/rtt-bpf-agent/bpf-programs/src/main.rs (BPF: execve+execveat tracepoints, ring buffer)",
+      "packages/rtt-bpf-agent/CLAUDE.md (6 required documentation sections)",
+      "packages/rtt-bpf-agent/target/release/rtt-bpf-agent (binary, 3.5MB, embedded BPF)",
+      "workspace/final/story2-build-evidence.txt"
+    ],
+    "validation": {
+      "method": "manual criterion-by-criterion verification (oversight skill unavailable)",
+      "verdict": "PASS",
+      "criteria_results": {
+        "directory_structure": "PASS",
+        "bpf_toolchain": "PASS (nightly+rust-src; bpfel-unknown-none is Tier 3, uses build-std=core)",
+        "cargo_build_release": "PASS (exit 0)",
+        "binary_exists": "PASS (3.5MB at target/release/rtt-bpf-agent)",
+        "strings_execve": "PASS (12 matches)",
+        "single_binary": "PASS (no .o file needed at runtime)",
+        "both_tracepoints": "PASS (sys_enter_execve + sys_enter_execveat)",
+        "claude_md": "PASS (all 6 sections present)",
+        "no_test_regressions": "PASS (71 passed, baseline unchanged)"
+      }
+    }
+  },
+  "learnings": [
+    "bpfel-unknown-none is a Tier 3 Rust target — 'rustup target add bpfel-unknown-none' fails with 'no prebuilt artifacts'. aya-build uses nightly+build-std=core instead. Acceptance criteria must reflect this.",
+    "aya-build 0.1 Toolchain::Nightly approach is the standard aya way. No system LLVM needed at link time thanks to aya-rustc-llvm-proxy bundled in bpf-linker.",
+    "bpf-linker 0.10.3 installed with --no-default-features. Required for bpfel-unknown-none target linking.",
+    "BPF object path for include_bytes!: concat!(env!(\"OUT_DIR\"), \"/{bpf-package-name}\"). aya-build places compiled BPF at OUT_DIR/<name>.",
+    "Rust package does not affect Python test suite — test counts unchanged after adding packages/rtt-bpf-agent/.",
+    "ExecEvent struct in BPF must match layout in userspace: both #[repr(C)] with same field order. pid: u32, syscall: u32, comm: [u8; 16], filename: [u8; 256].",
+    "TracePointContext::read_at() offset: execve filename is at offset 8 (after 8-byte syscall id); execveat filename at offset 16 (after syscall id + 8-byte dirfd)."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 3,
+  "context_for_next_epoch": {
+    "story_3_requirements": {
+      "title": "Implement BpfRingbufIngress Python class + wire RTT_INGRESS=bpf",
+      "current_stub_location": "packages/rtt-ingress/rtt/ingress/__init__.py lines 101-112",
+      "stub_raises": "NotImplementedError",
+      "must_implement": [
+        "BpfRingbufIngress.stream_events() — starts agent subprocess, reads JSON lines from stdout, validates as CommandEvent v2, yields them",
+        "BpfRingbufIngress.is_alive() — returns True when subprocess running",
+        "BpfRingbufIngress(agent_path) — defaults to RTT_BPF_AGENT_PATH env var or /opt/rtt/rtt-bpf-agent",
+        "build_ingress() already routes RTT_INGRESS=bpf to BpfRingbufIngress — just make the class real"
+      ],
+      "test_file": "tests/ingress/test_bpf_ringbuf_ingress.py (new file, unit tests with mocked subprocess)",
+      "no_sandbox_needed": true,
+      "runtime_agent_path": "packages/rtt-bpf-agent/target/release/rtt-bpf-agent (for local testing with real subprocess)"
+    }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "id": "prd-001",
+  "title": "Conservative: Sequential 8-Story Delivery",
+  "description": "Conservative approach with narrow, single-concern stories. Each story is small enough to complete in one epoch with high confidence. Prioritizes risk mitigation over speed.",
+  "approach": "Split into 8 narrow stories. Contract changes first, then Rust package scaffolding, then BPF program, then Python consumer, then test harness, then sandbox run, then evidence capture, then PR.",
+  "rationale": "Lower risk per story — if any story fails, blast radius is small. Slower overall (8 stories / 10 epochs = tight). Better for debugging unfamiliar tooling (aya, BPF).",
+  "status": "candidate",
+  "stories_passed": [],
+  "epochs_active": [],
+  "metric_trajectory": "",
+  "peak": "",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Extend CommandEvent with optional BPF fields",
+      "description": "Add pid, resolved_path, exit_code optional fields to CommandEvent. Bump schema_version to 2. Update validator. Add contract round-trip tests.",
+      "priority": "P0",
+      "depends_on": [],
+      "passes": false,
+      "acceptance_criteria": [
+        "CommandEvent model has pid: Optional[int] = None, resolved_path: Optional[str] = None, exit_code: Optional[int] = None",
+        "schema_version validator accepts both 1 and 2 (backward compat)",
+        "Running `python3 -m pytest tests/contracts/ -v -k contract` shows new contract test passing",
+        "A v2 event with all three fields populated round-trips through model_validate/model_dump without loss",
+        "A v1-style event with all three fields as None round-trips cleanly",
+        "git diff origin/main -- packages/rtt-core packages/rtt-sink services/rtt-dashboard rules/ sigma_rules/ shows EMPTY (no changes to those dirs)",
+        "BashHookIngress still produces CommandEvent with pid=None, resolved_path=None, exit_code=None"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Unblocks all BPF stories; pure Python change, low risk" }
+    },
+    {
+      "id": 2,
+      "title": "Scaffold rtt-bpf-agent Rust package with cargo workspace",
+      "description": "Create packages/rtt-bpf-agent/ with Cargo.toml, build.rs, src/main.rs stub, and bpf-programs/ directory. Install aya toolchain. Verify cargo build --release runs (even if BPF program is minimal stub).",
+      "priority": "P0",
+      "depends_on": [],
+      "passes": false,
+      "acceptance_criteria": [
+        "packages/rtt-bpf-agent/Cargo.toml exists with aya, aya-build dependencies",
+        "packages/rtt-bpf-agent/build.rs exists and invokes bpfel-unknown-none target build",
+        "cargo build --release in packages/rtt-bpf-agent/ succeeds",
+        "ls -la packages/rtt-bpf-agent/target/release/rtt-bpf-agent shows the binary",
+        "rustup target list --installed includes bpfel-unknown-none",
+        "packages/rtt-bpf-agent/CLAUDE.md exists with required documentation"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Unblocks BPF program implementation" }
+    },
+    {
+      "id": 3,
+      "title": "Implement BPF program (execve + execveat tracepoints)",
+      "description": "Write the actual BPF program that attaches to execve AND execveat tracepoints, captures pid/comm/args, writes CommandEvent JSON to ring buffer. Embed in binary via include_bytes!.",
+      "priority": "P0",
+      "depends_on": [2],
+      "passes": false,
+      "acceptance_criteria": [
+        "BPF source file packages/rtt-bpf-agent/bpf-programs/src/main.rs attaches to tracepoint/syscalls/sys_enter_execve",
+        "BPF source also attaches to tracepoint/syscalls/sys_enter_execveat",
+        "build.rs compiles bpf-programs to bpfel-unknown-none target and embeds via include_bytes!",
+        "strings target/release/rtt-bpf-agent | grep -q 'execve' succeeds (BPF section marker present)",
+        "cargo build --release still succeeds with full BPF program",
+        "Binary is single artifact (no separate .o file required at runtime)"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Core BPF functionality; must attach to BOTH syscalls" }
+    },
+    {
+      "id": 4,
+      "title": "Implement BpfRingbufIngress Python class",
+      "description": "Replace the BpfRingbufIngress stub with a real implementation that starts the rtt-bpf-agent subprocess, reads JSON lines from its stdout, validates as CommandEvent, yields them.",
+      "priority": "P0",
+      "depends_on": [1, 3],
+      "passes": false,
+      "acceptance_criteria": [
+        "BpfRingbufIngress no longer raises NotImplementedError when stream_events() is called",
+        "BpfRingbufIngress.stream_events() yields CommandEvent objects from agent stdout",
+        "BpfRingbufIngress.is_alive() returns True when agent subprocess is running",
+        "RTT_INGRESS=bpf in build_ingress() returns a real BpfRingbufIngress instance",
+        "Unit test in tests/ingress/ verifies BpfRingbufIngress with mocked subprocess passes validation"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Integration seam between Rust agent and Python evaluator" }
+    },
+    {
+      "id": 5,
+      "title": "System test harness (conftest + test_bpf_ingress + reaper)",
+      "description": "Write tests/system/conftest.py with 3-layer teardown, tests/system/test_bpf_ingress.py covering all A-I scenarios, tools/reap-stale-bpf-sandboxes.sh.",
+      "priority": "P1",
+      "depends_on": [4],
+      "passes": false,
+      "acceptance_criteria": [
+        "tests/system/conftest.py exists with sandbox_ip fixture using 3-layer teardown (pytest fixture + process trap + reaper)",
+        "tests/system/test_bpf_ingress.py exists with test functions for all A1-A5, B1-B3, C1-C2, D1-D2, E1-E2, F1-F3, G1, H1-H2, I1-I3",
+        "tools/reap-stale-bpf-sandboxes.sh exists and is executable",
+        "pytest --collect-only tests/system/ lists all scenario test functions without import errors"
+      ],
+      "expected_impact": { "priority": "P1", "description": "Test harness ready for sandbox run" }
+    },
+    {
+      "id": 6,
+      "title": "Sandbox integration run — provision, deploy, run all A-I scenarios",
+      "description": "Provision sandbox via duoidal, deploy agent + Python stack, run full test matrix, capture all evidence files in workspace/final/.",
+      "priority": "P0",
+      "depends_on": [5],
+      "passes": false,
+      "acceptance_criteria": [
+        "duoidal sandbox provision succeeds; SANDBOX_IP is reachable",
+        "cargo build --release produces binary; ls -la and strings checks pass",
+        "All Class A scenarios (A1-A5) produce ALERT in /var/log/rtt-alerts.jsonl — captured in workspace/final/bpf-bypass-evidence.txt",
+        "All Class B scenarios (B1-B3) alert; captured in bpf-bypass-evidence.txt",
+        "Class H scenarios (H1-H2) alert (execveat captured) — captured in bpf-bypass-evidence.txt",
+        "Class E1 burst test: bpf_ringbuf_drops == 0 — captured in workspace/final/burst-perf-evidence.txt",
+        "Class E2: exactly 1 alert in mixed burst — captured in burst-perf-evidence.txt",
+        "Class F (F1-F3) produce NO alerts — false positive guard passed",
+        "Class G1 (recon-then-exfil) fires seq_recon_then_exfil rule — captured in workspace/final/sigma-passthrough-evidence.txt",
+        "Class I (I1-I2) alert before agent goes dark; I3 no alert after",
+        "workspace/final/teardown-evidence.txt captures 3-layer teardown verification",
+        "Sandbox deprovisioned after run; duoidal sandbox status shows nothing"
+      ],
+      "expected_impact": { "priority": "P0", "description": "Core evidence for all 16 success criteria" }
+    },
+    {
+      "id": 7,
+      "title": "Documentation updates (CLAUDE.md files)",
+      "description": "Update packages/rtt-ingress/CLAUDE.md and root CLAUDE.md per criteria 15-16. All required sections per goal.",
+      "priority": "P1",
+      "depends_on": [6],
+      "passes": false,
+      "acceptance_criteria": [
+        "packages/rtt-bpf-agent/CLAUDE.md contains all 6 required sections (aya rationale, observe-only, deployment model, threat model addressed, threat model NOT addressed, reaper schedule)",
+        "packages/rtt-ingress/CLAUDE.md documents BpfRingbufIngress and deployment model (Linux ≥6.x, CAP_BPF + CAP_PERFMON or root)",
+        "Root CLAUDE.md updated to include rtt-bpf-agent in workspace layout and dependency tiers"
+      ],
+      "expected_impact": { "priority": "P1", "description": "Criteria 15-16 compliance" }
+    },
+    {
+      "id": 8,
+      "title": "Open PR against main with full per-criterion checklist",
+      "description": "Open GitHub PR with all 16 criteria checked, all evidence links present. Verify benchmark baseline shows no regressions.",
+      "priority": "P1",
+      "depends_on": [7],
+      "passes": false,
+      "acceptance_criteria": [
+        "git diff origin/main..HEAD -- packages/rtt-core/rtt/core/evaluator.py packages/rtt-sink services/rtt-dashboard rules/ sigma_rules/ is empty",
+        "PR opened via gh pr create with all 16 criteria checklist",
+        "PR URL returned and accessible",
+        "python3 -m pytest -q shows no regressions from baseline (67+ passed, same xfail count)"
+      ],
+      "expected_impact": { "priority": "P1", "description": "COMPLETE gate requirement" }
+    }
+  ]
+}

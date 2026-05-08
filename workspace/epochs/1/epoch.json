@@ -1,0 +1,63 @@
+{
+  "epoch": 1,
+  "story": { "id": 1, "result": "passed" },
+  "metrics": {
+    "stories_complete": 1,
+    "stories_total": 6,
+    "stories_percent": 16.7,
+    "test_count_passed": 71,
+    "test_count_skipped": 19,
+    "test_count_xfailed": 10,
+    "test_count_xpassed": 12,
+    "test_regressions": 0
+  },
+  "story_summary": {
+    "id": 1,
+    "title": "Extend CommandEvent + contract tests",
+    "result": "passed",
+    "approach": "Added Optional fields to CommandEvent subclass; overrode schema_version validator specifically on CommandEvent to accept {1, 2} while leaving all other models' validators unchanged (minimal blast radius). Also updated ingress test that was checking schema_version=2 rejection, since v2 is now valid.",
+    "artifacts": [
+      "packages/rtt-contracts/rtt/contracts/models.py (modified: +pid +resolved_path +exit_code +COMMAND_EVENT_SCHEMA_VERSION=2 +overridden validator)",
+      "tests/contracts/test_command_event_v2.py (new: 4 tests)"
+    ],
+    "validation": {
+      "method": "manual blind validation (oversight skill unavailable)",
+      "verdict": "PASS",
+      "all_criteria_verified": true
+    }
+  },
+  "learnings": [
+    "CommandEvent schema_version validator must be overridden on CommandEvent specifically (not on Event base) to accept {1,2}; all other models remain version 1 only. This is minimal blast radius.",
+    "Test baseline after Story 1: 71 passed, 19 skipped, 10 xfailed, 12 xpassed.",
+    "duoidal authenticated as stanloosmore@gmail.com — sandbox provisioning available.",
+    "Rust/cargo NOT yet installed. Story 2 needs: rustup, bpf toolchain (bpfel-unknown-none target), clang/llvm, libbpf headers.",
+    "Kernel 6.8.0-110-generic supports BPF/BTF — dispatch host can be used for Rust build verification.",
+    "oversight skill unavailable — manual criterion-by-criterion validation required.",
+    "duoidal sandbox list is invalid command; use duoidal sandbox status (shows current sandbox or 'No sandbox found')."
+  ],
+  "dead_ends": [],
+  "next_action": "CONTINUE",
+  "next_story": 2,
+  "context_for_next_epoch": {
+    "story_2_requirements": {
+      "title": "Build rtt-bpf-agent Rust package with embedded BPF program",
+      "must_do": [
+        "Install rustup + cargo",
+        "Install bpfel-unknown-none target via rustup target add bpfel-unknown-none",
+        "Install clang/llvm/libbpf (apt install clang llvm libelf-dev libbpf-dev)",
+        "Create packages/rtt-bpf-agent/ with workspace Cargo.toml",
+        "Create bpf-programs/ subpackage for the BPF source",
+        "Write build.rs that compiles bpf-programs to bpfel-unknown-none and embeds via include_bytes!",
+        "BPF program MUST attach to BOTH tracepoint/syscalls/sys_enter_execve AND tracepoint/syscalls/sys_enter_execveat",
+        "Verify binary: ls -la target/release/rtt-bpf-agent AND strings | grep execve",
+        "No separate .o file required — single binary embed",
+        "Write packages/rtt-bpf-agent/CLAUDE.md with all 6 required sections"
+      ],
+      "aya_cargo_structure": {
+        "packages_rtt_bpf_agent_Cargo_toml": "workspace with members=['.', 'bpf-programs'] or separate crates",
+        "recommended_approach": "Use aya-tool generate to create skeletons, then implement ring buffer output",
+        "key_crates": "aya (userspace), aya-ebpf (kernel BPF side), aya-log (logging), aya-build (build.rs helper)"
+      }
+    }
+  }
+}
