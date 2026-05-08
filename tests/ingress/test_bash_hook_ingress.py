@@ -175,14 +175,8 @@ def test_mixed_valid_invalid_lines(tmp_path, monkeypatch):
     assert ingress_module.INVALID_INGRESS_EVENTS_REJECTED == 1
 
 
-def test_bpf_stub_raises_not_implemented(tmp_path):
-    """BpfRingbufIngress.stream_events() raises NotImplementedError when iterated."""
+def test_bpf_ingress_is_alive_false_before_start():
+    """BpfRingbufIngress.is_alive() returns False before stream_events() is called."""
     from rtt.ingress import BpfRingbufIngress
-    bpf = BpfRingbufIngress()
-
-    async def run():
-        async for _ in bpf.stream_events():
-            pass
-
-    with pytest.raises(NotImplementedError, match="BPF agent not yet implemented"):
-        asyncio.run(run())
+    bpf = BpfRingbufIngress("/fake/path")
+    assert bpf.is_alive() is False
