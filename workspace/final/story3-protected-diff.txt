@@ -1,0 +1,2 @@
+Protected files diff (must be empty):
+(empty = protected files unchanged)

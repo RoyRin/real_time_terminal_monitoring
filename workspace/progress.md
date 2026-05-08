@@ -324,3 +324,28 @@ Built rtt-bpf-agent Rust package: 3.5MB binary with embedded BPF program attachi
 ### Dead Ends
 None
 ---
+
+---
+## Epoch 3 - 2026-05-08
+
+### Summary
+Story 3 (BpfRingbufIngress Python class) passed — stub replaced with real async subprocess implementation.
+
+### Story: 3 - Implement BpfRingbufIngress Python class + wire RTT_INGRESS=bpf
+- **Result**: PASSED
+- **Approach**: Real implementation using async def + async generator; `asyncio.run_in_executor` for non-blocking subprocess stdout reads. agent_path resolves: explicit arg > RTT_BPF_AGENT_PATH env var > /opt/rtt/rtt-bpf-agent. is_alive() checks proc.poll(). Added stop() for graceful termination. 10 unit tests with mocked subprocess covering all acceptance criteria.
+- **Artifacts**: packages/rtt-ingress/rtt/ingress/__init__.py (modified), tests/ingress/test_bpf_ringbuf_ingress.py (new)
+
+### Metrics
+- Stories: 3/6 complete (prd-002)
+- Tests: 81 passed, 19 skipped, 10 xfailed, 12 xpassed (+10 new vs epoch 2 baseline of 71)
+- Protected files diff: 0 lines (evaluator, sink, dashboard, rules unchanged)
+
+### Learnings
+- async def + yield makes a function both coroutine and async generator — run_in_executor bridges blocking subprocess I/O
+- 3 factory dispatch xfails flipped to xpassed now that BpfRingbufIngress is real (not a stub)
+- Story 4 (test harness) needs no sandbox — creates test infrastructure files only
+
+### Dead Ends
+None
+---

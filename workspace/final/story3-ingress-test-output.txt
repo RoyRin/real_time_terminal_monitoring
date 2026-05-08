@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 24 items
+
+tests/ingress/test_bash_hook_ingress.py::test_valid_command_event_deserializes PASSED [  4%]
+tests/ingress/test_bash_hook_ingress.py::test_valid_diff_event_deserializes PASSED [  8%]
+tests/ingress/test_bash_hook_ingress.py::test_malformed_json_line_skipped PASSED [ 12%]
+tests/ingress/test_bash_hook_ingress.py::test_schema_version_mismatch_rejected PASSED [ 16%]
+tests/ingress/test_bash_hook_ingress.py::test_empty_files_yield_nothing PASSED [ 20%]
+tests/ingress/test_bash_hook_ingress.py::test_nonexistent_files_yield_nothing PASSED [ 25%]
+tests/ingress/test_bash_hook_ingress.py::test_is_alive_true_when_commands_log_exists PASSED [ 29%]
+tests/ingress/test_bash_hook_ingress.py::test_is_alive_false_when_commands_log_missing PASSED [ 33%]
+tests/ingress/test_bash_hook_ingress.py::test_multiple_events_in_file PASSED [ 37%]
+tests/ingress/test_bash_hook_ingress.py::test_mixed_valid_invalid_lines PASSED [ 41%]
+tests/ingress/test_bash_hook_ingress.py::test_bpf_ingress_is_alive_false_before_start PASSED [ 45%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_stream_events_yields_command_event PASSED [ 50%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_stream_events_skips_invalid_json PASSED [ 54%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_stream_events_skips_invalid_schema PASSED [ 58%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_is_alive_true_when_running PASSED [ 62%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_is_alive_false_initially PASSED [ 66%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_agent_path_from_env PASSED [ 70%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_agent_path_default PASSED [ 75%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_agent_path_explicit_overrides_env PASSED [ 79%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_stream_events_v2_all_fields PASSED [ 83%]
+tests/ingress/test_bpf_ringbuf_ingress.py::test_factory_dispatches_to_bpf_ringbuf_ingress PASSED [ 87%]
+tests/ingress/test_factory_dispatches.py::test_bash_ingress_kind_returns_bash_hook XPASS [ 91%]
+tests/ingress/test_factory_dispatches.py::test_bpf_ingress_kind_returns_bpf_stub XPASS [ 95%]
+tests/ingress/test_factory_dispatches.py::test_default_ingress_kind_is_bash XPASS [100%]
+
+=================================== XPASSES ====================================
+=========================== short test summary info ============================
+XPASS tests/ingress/test_factory_dispatches.py::test_bash_ingress_kind_returns_bash_hook - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+XPASS tests/ingress/test_factory_dispatches.py::test_bpf_ingress_kind_returns_bpf_stub - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+XPASS tests/ingress/test_factory_dispatches.py::test_default_ingress_kind_is_bash - TODO(ingress-factory): validates that build_ingress() dispatches to the correct IngressClient implementation based on RttPaths.ingress_kind. Flips green once rtt-ingress package is installed.
+======================== 21 passed, 3 xpassed in 0.13s =========================

@@ -5,10 +5,17 @@
   "approach": "6 stories ordered by dependency. Stories 1-2 can be done in consecutive epochs without sandbox. Stories 3-6 are integration work. Sandbox provisioned only in Story 5.",
   "rationale": "Recommended: groups naturally related work, reduces story overhead, leaves 4 epochs as buffer for rework. Stories are still narrow enough to debug failures.",
   "status": "active",
-  "stories_passed": [1, 2],
-  "epochs_active": [1, null],
-  "metric_trajectory": "Epoch 1: Story 1 PASS — CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check passes (12 matches).",
-  "peak": "2/6 stories complete (epoch 2)",
+  "stories_passed": [
+    1,
+    2,
+    3
+  ],
+  "epochs_active": [
+    1,
+    null
+  ],
+  "metric_trajectory": "Epoch 1: Story 1 PASS \u2014 CommandEvent v2 fields added, 71 tests passing. Epoch 2: Story 2 PASS \u2014 rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat both attached, strings check passes (12 matches). Epoch 3: Story 3 PASS \u2014 BpfRingbufIngress real impl (async subprocess generator), 81 tests passing (+10 new).",
+  "peak": "3/6 stories complete (epoch 3)",
   "stories": [
     {
       "id": 1,
@@ -26,14 +33,19 @@
         "git diff origin/main -- packages/rtt-core/rtt/core/evaluator.py packages/rtt-sink services/rtt-dashboard rules/ sigma_rules/ is EMPTY",
         "BashHookIngress in packages/rtt-ingress/rtt/ingress/__init__.py produces CommandEvent without the new fields set (they remain None by default, backward compatible)"
       ],
-      "expected_impact": { "priority": "P0", "description": "Foundation for all other stories; pure Python, fast to validate" }
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Foundation for all other stories; pure Python, fast to validate"
+      }
     },
     {
       "id": 2,
       "title": "Build rtt-bpf-agent Rust package with embedded BPF program",
       "description": "Create packages/rtt-bpf-agent/ with Cargo workspace, build.rs, aya-based userspace consumer, and BPF program in bpf-programs/ subpackage. The BPF program must attach to BOTH execve AND execveat tracepoints, capture pid/comm/argv, write CommandEvent JSON to ring buffer. Binary is single artifact with BPF embedded via include_bytes!.",
       "priority": "P0",
-      "depends_on": [1],
+      "depends_on": [
+        1
+      ],
       "passes": true,
       "acceptance_criteria": [
         "packages/rtt-bpf-agent/ directory exists with Cargo.toml, build.rs, src/main.rs, bpf-programs/ subpackage",
@@ -45,15 +57,21 @@
         "BPF source attaches to BOTH tracepoint/syscalls/sys_enter_execve AND tracepoint/syscalls/sys_enter_execveat",
         "packages/rtt-bpf-agent/CLAUDE.md exists documenting: aya rationale, observe-only rationale, deployment model, threat model addressed, threat model NOT addressed, reaper schedule"
       ],
-      "expected_impact": { "priority": "P0", "description": "Core Rust/BPF deliverable; critical dependency for integration" }
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Core Rust/BPF deliverable; critical dependency for integration"
+      }
     },
     {
       "id": 3,
       "title": "Implement BpfRingbufIngress Python class + wire RTT_INGRESS=bpf",
       "description": "Replace BpfRingbufIngress stub with real implementation. Class starts rtt-bpf-agent subprocess, reads JSON lines from stdout, validates as CommandEvent v2, yields them. Wire build_ingress() for RTT_INGRESS=bpf. Add unit tests with mocked subprocess.",
       "priority": "P0",
-      "depends_on": [1, 2],
-      "passes": false,
+      "depends_on": [
+        1,
+        2
+      ],
+      "passes": true,
       "acceptance_criteria": [
         "BpfRingbufIngress.stream_events() yields CommandEvent objects (no longer raises NotImplementedError)",
         "BpfRingbufIngress accepts agent_path parameter defaulting to RTT_BPF_AGENT_PATH env var or /opt/rtt/rtt-bpf-agent",
@@ -62,14 +80,19 @@
         "tests/ingress/test_bpf_ringbuf_ingress.py exists with unit tests using mocked subprocess/stdout showing CommandEvent validation works",
         "python3 -m pytest tests/ingress/ -v shows new tests PASSING"
       ],
-      "expected_impact": { "priority": "P0", "description": "Integration seam; connects Rust agent to Python evaluator" }
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Integration seam; connects Rust agent to Python evaluator"
+      }
     },
     {
       "id": 4,
       "title": "System test harness, reaper script, and documentation",
       "description": "Write tests/system/conftest.py (3-layer teardown), tests/system/test_bpf_ingress.py (all A-I scenarios), tests/system/fixtures/fileless_exec.c (for Class H), tools/reap-stale-bpf-sandboxes.sh. Update CLAUDE.md files (criteria 15-16).",
       "priority": "P1",
-      "depends_on": [3],
+      "depends_on": [
+        3
+      ],
       "passes": false,
       "acceptance_criteria": [
         "tests/system/conftest.py exists with sandbox_ip session fixture implementing 3-layer teardown: (1) pytest yield cleanup, (2) atexit/signal trap writing to /tmp/rtt-bpf-active-sandboxes.txt, (3) reference to reaper script",
@@ -77,17 +100,22 @@
         "tests/system/fixtures/fileless_exec.c exists implementing memfd_create + execveat pattern",
         "tools/reap-stale-bpf-sandboxes.sh exists, is executable, contains logic to deprovision rtt-bpf-test-* sandboxes older than 1h",
         "pytest --collect-only tests/system/ lists all test functions without ImportError",
-        "packages/rtt-ingress/CLAUDE.md updated to document BpfRingbufIngress, deployment model (Linux ≥6.x, CAP_BPF+CAP_PERFMON or root)",
+        "packages/rtt-ingress/CLAUDE.md updated to document BpfRingbufIngress, deployment model (Linux \u22656.x, CAP_BPF+CAP_PERFMON or root)",
         "Root CLAUDE.md updated with rtt-bpf-agent in workspace layout and dependency tiers"
       ],
-      "expected_impact": { "priority": "P1", "description": "Test infrastructure; no sandbox needed for this story" }
+      "expected_impact": {
+        "priority": "P1",
+        "description": "Test infrastructure; no sandbox needed for this story"
+      }
     },
     {
       "id": 5,
-      "title": "Sandbox integration run — provision, deploy, run A-I, capture evidence",
+      "title": "Sandbox integration run \u2014 provision, deploy, run A-I, capture evidence",
       "description": "Provision sandbox via duoidal, build binary, deploy everything, run full A-I test matrix, capture all required evidence files. Deprovision sandbox when done.",
       "priority": "P0",
-      "depends_on": [4],
+      "depends_on": [
+        4
+      ],
       "passes": false,
       "acceptance_criteria": [
         "duoidal sandbox provision succeeds; sandbox_ip is reachable via SSH",
@@ -102,24 +130,32 @@
         "Sandbox deprovisioned after run (duoidal sandbox status shows no active sandbox for this name)",
         "pytest tests/system/ -v run completes with all scenarios matching expected outcomes"
       ],
-      "expected_impact": { "priority": "P0", "description": "Final evidence for all 16 success criteria; COMPLETE gate" }
+      "expected_impact": {
+        "priority": "P0",
+        "description": "Final evidence for all 16 success criteria; COMPLETE gate"
+      }
     },
     {
       "id": 6,
       "title": "PR against main + baseline regression verification",
       "description": "Verify no regressions in existing tests. Open PR against main with full 16-criteria checklist. Verify all workspace/final/ evidence files are committed.",
       "priority": "P1",
-      "depends_on": [5],
+      "depends_on": [
+        5
+      ],
       "passes": false,
       "acceptance_criteria": [
-        "python3 -m pytest -q shows no regressions (≥67 passed, no new failures vs baseline)",
+        "python3 -m pytest -q shows no regressions (\u226567 passed, no new failures vs baseline)",
         "git diff origin/main -- packages/rtt-core/rtt/core/evaluator.py packages/rtt-sink services/rtt-dashboard rules/ sigma_rules/ is EMPTY",
         "gh pr create opens PR against main with all 16 criteria checklist filled in",
         "PR URL is accessible and shows correct diff",
         "All workspace/final/ evidence files committed to repo",
         "duoidal sandbox status confirms no leaked sandboxes; /tmp/rtt-bpf-active-sandboxes.txt is empty or absent"
       ],
-      "expected_impact": { "priority": "P1", "description": "COMPLETE signal — all criteria evidenced, PR open" }
+      "expected_impact": {
+        "priority": "P1",
+        "description": "COMPLETE signal \u2014 all criteria evidenced, PR open"
+      }
     }
   ]
 }
