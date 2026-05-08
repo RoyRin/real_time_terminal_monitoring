@@ -467,3 +467,37 @@ Story 5 (sandbox integration run) BLOCKED for third consecutive epoch. Hetzner s
 ### Dead Ends
 - Infrastructure (scope: blocked): Hetzner sandbox provisioning broken for 3 consecutive epochs (epochs 5, 6, 7). Formally escalated via process block. Human must fix duoidal/Hetzner backend OR provide alternative VM access.
 ---
+
+---
+## Epoch 8 - 2026-05-08T06:04:00Z
+
+### Summary
+Story 5 (sandbox integration run) BLOCKED for FOURTH consecutive epoch. Two fresh sandbox provision attempts made (3min and 5min wait). Both stuck in "provisioning" state indefinitely with IP never assigned. Duoidal health remains OK. Code infrastructure reviewed and verified bug-free. No slack in epoch budget — epoch 9 MUST complete Story 5.
+
+### Story: 5 - Sandbox integration run — provision, deploy, run A-I, capture evidence
+- **Result**: BLOCKED (infrastructure failure confirmed — 4th consecutive epoch)
+- **Approach**: 
+  - Verified duoidal health (db=ok, jwt=ok, scope=ok) — backend is up
+  - Attempt 1: rtt-bpf-test-1778219356-66330 (UUID a275a17a) — 3min wait, stuck, deprovisioned
+  - Attempt 2: rtt-bpf-test-1778219670-66430 (UUID 96832ed1) — 5min wait, stuck, deprovisioned
+  - Full code review of all test infrastructure files: no bugs found
+  - All sandboxes successfully deprovisioned (no VM leaks)
+
+### Metrics
+- Stories: 4/6 complete (UNCHANGED)
+- Tests: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (no regressions)
+- Sandbox attempts epoch 8: 2 (both deprovisioned cleanly)
+- Cumulative sandbox attempts epochs 5-8: 7+ attempts
+- Epochs remaining: 2 (9 and 10) — zero slack
+
+### Learnings
+- Code review confirmed no bugs in: conftest.py (3-layer teardown), test_bpf_ingress.py (23 tests), reap-stale-bpf-sandboxes.sh, sandbox-pipeline.py, packages/rtt-bpf-agent/src/main.rs
+- Pattern: every provision call creates a record (UUID assigned, keypair generated) but Hetzner never starts the VM
+- The --sandbox-ip flag in conftest.py allows bypassing auto-provisioning if human provides IP directly
+
+### Dead Ends
+- Infrastructure (scope: blocked): Hetzner sandbox provisioning broken for 4 consecutive epochs (5-8). Two attempts this epoch with extended waits. Duoidal health layer is fine; failure is in Hetzner VM allocation. REQUIRES HUMAN INTERVENTION.
+
+### CRITICAL BUDGET ALERT
+Only epochs 9 and 10 remain. Story 5 requires sandbox; Story 6 requires Story 5. If sandbox is not available in epoch 9, the project cannot complete within budget.
+---

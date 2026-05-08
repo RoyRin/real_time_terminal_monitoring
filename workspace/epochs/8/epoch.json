@@ -1,0 +1,59 @@
+{
+  "epoch": 8,
+  "story": { "id": 5, "result": "blocked" },
+  "metrics": {
+    "stories_complete": 4,
+    "stories_total": 6,
+    "tests_passing": 81,
+    "tests_skipped": 42,
+    "sandbox_provision_attempts_this_epoch": 3,
+    "provision_attempt_durations_seconds": [180, 300],
+    "provision_uuids": ["a275a17a-aa4c-4ff9-afe9-7294a04e46f3", "96832ed1-a41a-463e-b3f0-5ea818ec92b9"],
+    "consecutive_epochs_blocked": 4,
+    "all_sandboxes_deprovisioned": true
+  },
+  "blocker": {
+    "type": "infrastructure",
+    "component": "Hetzner VM allocation via duoidal",
+    "symptom": "Server record created (UUID assigned, keypair generated) but Hetzner never starts the VM — stuck in 'provisioning' state indefinitely",
+    "duoidal_health": "OK (db=ok, jwt=ok, scope=ok)",
+    "epochs_blocked": [5, 6, 7, 8],
+    "provision_attempts": [
+      "Epoch 5: 300s wait — stuck, cleaned",
+      "Epoch 6: rtt-bpf-probe-64906 (UUID c30d6b31), 10min polling — never became active",
+      "Epoch 7 Attempt 1: rtt-bpf-test-1778218019-65629 (UUID 098e4071), 3min — stuck",
+      "Epoch 7 Attempt 2: rtt-bpf-1778218380 (UUID d36acc16) with --force, 8min — stuck",
+      "Epoch 8 Attempt 1: rtt-bpf-test-1778219356-66330 (UUID a275a17a), 3min — stuck, deprovisioned",
+      "Epoch 8 Attempt 2: rtt-bpf-test-1778219670-66430 (UUID 96832ed1), 5min — stuck, deprovisioned"
+    ],
+    "human_action_required": "Fix duoidal/Hetzner backend so VM allocation works, OR provide sandbox IP via --sandbox-ip argument"
+  },
+  "code_status": {
+    "story_1": "PASS — CommandEvent v2 (pid, resolved_path, exit_code optional fields, schema_version=2)",
+    "story_2": "PASS — rtt-bpf-agent Rust binary built (3.5MB), BPF embedded, execve+execveat attached",
+    "story_3": "PASS — BpfRingbufIngress real impl, RTT_INGRESS=bpf wired",
+    "story_4": "PASS — 23 system tests (A-I classes), 3-layer teardown conftest.py, reaper script, CLAUDE.md docs",
+    "binary_path": "packages/rtt-bpf-agent/target/release/rtt-bpf-agent (3.5MB)",
+    "test_collection": "23 tests collected, 0 errors",
+    "infrastructure_review": "All files reviewed in epoch 8 — no bugs found: conftest.py, test_bpf_ingress.py, reap-stale-bpf-sandboxes.sh, sandbox-pipeline.py, main.rs"
+  },
+  "learnings": [
+    "Epoch 8 confirmed: Hetzner VM allocation broken for 4th consecutive epoch (5,6,7,8). Two provision attempts made (3min, 5min) — both stuck in 'provisioning' with IP not assigned.",
+    "Duoidal health remains OK (db+jwt+scope all up). Failure is in Hetzner's VM provisioning layer specifically.",
+    "All code infrastructure reviewed and verified ready — no bugs found in any file.",
+    "To resume when sandbox is fixed: pytest tests/system/ -v --sandbox-ip <IP> injects IP manually, bypassing duoidal provision."
+  ],
+  "dead_ends": [],
+  "next_action": "BLOCKED",
+  "for_epoch_9": {
+    "priority": "Re-check sandbox provisioning first. If provisioning now works, proceed immediately with Story 5.",
+    "story_5_quick_start": "pytest tests/system/ -v --sandbox-ip <IP> OR let conftest.py auto-provision. Then capture workspace/final/ evidence files.",
+    "evidence_files_needed": [
+      "workspace/final/bpf-bypass-evidence.txt (A1-A4, B1-B3, H1-H2 alerts)",
+      "workspace/final/burst-perf-evidence.txt (E1: 0 drops under 1000x burst)",
+      "workspace/final/sigma-passthrough-evidence.txt (G1: recon-then-exfil alert)",
+      "workspace/final/teardown-evidence.txt (3-layer teardown verification)"
+    ],
+    "epoch_budget_warning": "Epoch 9 MUST complete Story 5. Epoch 10 completes Story 6 (PR). No slack remaining."
+  }
+}
