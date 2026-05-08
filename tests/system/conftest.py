@@ -130,11 +130,18 @@ def sandbox_ip(request: pytest.FixtureRequest):
 
     ip = None
     try:
-        prov = subprocess.run(
-            [DUOIDAL, "sandbox", "provision", "--name", name],
-            capture_output=True,
-            text=True,
-        )
+        try:
+            prov = subprocess.run(
+                [DUOIDAL, "sandbox", "provision", "--name", name],
+                capture_output=True,
+                text=True,
+                timeout=600,  # 10-minute hard cap; Hetzner VMs normally start in <2 min
+            )
+        except subprocess.TimeoutExpired:
+            pytest.skip(
+                "Sandbox provisioning timed out after 600s (Hetzner VM never became active). "
+                "Pass --sandbox-ip to use an existing sandbox."
+            )
         if prov.returncode != 0:
             pytest.skip(
                 f"Sandbox provisioning unavailable (duoidal returned {prov.returncode}). "
