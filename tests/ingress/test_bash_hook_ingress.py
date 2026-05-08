@@ -101,7 +101,7 @@ def test_schema_version_mismatch_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(ingress_module, "INVALID_INGRESS_EVENTS_REJECTED", 0)
     paths = make_paths(tmp_path)
 
-    bad_line = json.dumps({"schema_version": 2, "event_id": "x", "ts": make_ts(), "cmd": "ls", "session_id": "s"})
+    bad_line = json.dumps({"schema_version": 99, "event_id": "x", "ts": make_ts(), "cmd": "ls", "session_id": "s"})
     paths.commands_log.write_text(bad_line + "\n")
 
     ingress = BashHookIngress(paths)

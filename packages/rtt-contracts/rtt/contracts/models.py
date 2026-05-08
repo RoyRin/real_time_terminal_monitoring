@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import enum
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator
+
+
+COMMAND_EVENT_SCHEMA_VERSION = 2
 
 
 class Severity(str, enum.Enum):
@@ -45,6 +49,16 @@ class Event(BaseModel):
 class CommandEvent(Event):
     cmd: str
     session_id: str
+    pid: Optional[int] = None
+    resolved_path: Optional[str] = None
+    exit_code: Optional[int] = None
+
+    @field_validator("schema_version")
+    @classmethod
+    def check_schema_version(cls, v: int) -> int:
+        if v not in {1, 2}:
+            raise ValueError(f"schema_version: unsupported version {v!r}, expected 1 or 2")
+        return v
 
 
 class DiffEvent(Event):
