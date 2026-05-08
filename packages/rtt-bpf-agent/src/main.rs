@@ -37,6 +37,16 @@ struct CommandEvent {
 // under the binary's name ("rtt-bpf-agent").
 static BPF_OBJECT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rtt-bpf-agent"));
 
+fn read_proc_cmdline(pid: u32) -> Option<String> {
+    let path = format!("/proc/{}/cmdline", pid);
+    let bytes = std::fs::read(&path).ok()?;
+    let args: Vec<&str> = bytes.split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| std::str::from_utf8(s).unwrap_or("?"))
+        .collect();
+    if args.is_empty() { None } else { Some(args.join(" ")) }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     env_logger::init();
@@ -89,11 +99,11 @@ async fn main() -> anyhow::Result<()> {
             let filename = null_terminated_to_string(&event.filename);
             let comm = null_terminated_to_string(&event.comm);
 
-            let cmd = if !filename.is_empty() {
-                filename.clone()
-            } else {
-                comm
-            };
+            let cmd = read_proc_cmdline(event.pid)
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| {
+                    if !filename.is_empty() { filename.clone() } else { comm.clone() }
+                });
 
             let evt = CommandEvent {
                 cmd,
