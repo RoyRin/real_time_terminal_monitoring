@@ -437,3 +437,33 @@ Story 5 (sandbox integration run) still BLOCKED by persistent Hetzner infrastruc
 ### Dead Ends
 - Infrastructure: Hetzner sandbox provisioning persistent failure (scope: blocked). Confirmed across epochs 5 AND 6 (24h+ window). Sandbox record creates (UUID/keypair), but Hetzner never starts VM. Not a transient blip.
 ---
+
+---
+## Epoch 7 - 2026-05-08T05:42:00Z
+
+### Summary
+Story 5 (sandbox integration run) BLOCKED for third consecutive epoch. Hetzner sandbox provisioning confirmed still broken. Two fresh sandbox attempts this epoch (different names, --force flag) — both stuck in provisioning indefinitely. Formally escalating via `agent-core process block`.
+
+### Story: 5 - Sandbox integration run — provision, deploy, run A-I, capture evidence
+- **Result**: BLOCKED (infrastructure failure confirmed — 3rd consecutive epoch)
+- **Approach**: 
+  - Verified duoidal health (DB ok, JWT valid, scope ok) — backend is up
+  - Attempt 1: provision rtt-bpf-test-1778218019-65629 (UUID 098e4071) — polled 3 min, stuck in provisioning, deprovisioned
+  - Attempt 2: provision rtt-bpf-1778218380 (UUID d36acc16) with --force — polled 8 min, stuck in provisioning, deprovisioned
+  - Conclusion: Hetzner VM allocation is broken at infrastructure level; duoidal health layer is fine
+
+### Metrics
+- Stories: 4/6 complete (UNCHANGED)  
+- Tests: 81 passed, 42 skipped, 10 xfailed, 12 xpassed (no regressions)
+- Sandbox attempts this epoch: 2 (deprovisioned cleanly)
+- Cumulative sandbox attempts across epochs 5-7: 5+ attempts
+- Infrastructure failure duration: 24h+
+
+### Learnings
+- --force flag makes no difference to the Hetzner provisioning outcome
+- duoidal health being OK does not mean Hetzner VM allocation is OK — these are independent failure domains
+- All code is ready (Stories 1-4 complete): only execution environment is missing
+
+### Dead Ends
+- Infrastructure (scope: blocked): Hetzner sandbox provisioning broken for 3 consecutive epochs (epochs 5, 6, 7). Formally escalated via process block. Human must fix duoidal/Hetzner backend OR provide alternative VM access.
+---
