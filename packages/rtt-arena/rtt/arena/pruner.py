@@ -209,3 +209,195 @@ class RulePruner:
                 covered |= newly_covered
 
         return retained
+
+
+# ---------------------------------------------------------------------------
+# FewShotPruner
+# ---------------------------------------------------------------------------
+import hashlib
+import json
+import math
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rtt.arena.judge import FewShot, JudgeService
+
+
+def _get_embedding(text: str) -> list[float]:
+    """Bag-of-characters TF vector (stub-able for tests).
+
+    Returns a list of floats representing char unigram frequencies.
+    This is the I/O boundary that tests stub with pre-specified vectors.
+    """
+    # Character set: printable ASCII 32-126 (95 chars)
+    counts: dict[int, int] = {}
+    for ch in text:
+        o = ord(ch)
+        if 32 <= o <= 126:
+            counts[o] = counts.get(o, 0) + 1
+    size = 95
+    total = max(sum(counts.values()), 1)
+    return [counts.get(32 + i, 0) / total for i in range(size)]
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    """Cosine similarity between two vectors."""
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(x * x for x in b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+class FewShotPruner:
+    """Cluster and coverage-prune FewShot examples using embeddings and ablation."""
+
+    COSINE_THRESHOLD = 0.85
+
+    def __init__(self) -> None:
+        # key = prompt_sha256, value = {model_id, temperature, prompt_sha256, response_text}
+        self._ablation_cache: dict[str, dict] = {}
+
+    # ------------------------------------------------------------------
+    # cluster_by_embedding
+    # ------------------------------------------------------------------
+    def cluster_by_embedding(self, shots: list) -> list[list]:
+        """Single-linkage clustering of shots by cosine similarity of embeddings.
+
+        Two shots belong to the same cluster if their cosine similarity is >= COSINE_THRESHOLD.
+        Returns a list of clusters; each cluster is a list of FewShot objects.
+        """
+        clusters: list[list] = []
+        embeddings: list[list[float]] = [_get_embedding(shot.cmd) for shot in shots]
+
+        for i, shot in enumerate(shots):
+            vec_i = embeddings[i]
+            placed = False
+            for cluster_idx, cluster in enumerate(clusters):
+                # Find member indices in this cluster
+                member_indices = [
+                    j for j, s in enumerate(shots) if s in cluster
+                ]
+                # Single-linkage: add to cluster if max cosine sim to any member >= threshold
+                for j in member_indices:
+                    sim = _cosine(vec_i, embeddings[j])
+                    if sim >= self.COSINE_THRESHOLD:
+                        cluster.append(shot)
+                        placed = True
+                        break
+                if placed:
+                    break
+            if not placed:
+                clusters.append([shot])
+
+        return clusters
+
+    # ------------------------------------------------------------------
+    # keep_centroid
+    # ------------------------------------------------------------------
+    @staticmethod
+    def keep_centroid(cluster: list) -> object:
+        """Return the shot with minimum mean intra-cluster cosine distance.
+
+        "Cosine distance" here = 1 - cosine_similarity. So minimum mean distance
+        means the shot closest to the centroid (highest mean similarity to others).
+        """
+        if len(cluster) == 1:
+            return cluster[0]
+
+        embeddings = [_get_embedding(shot.cmd) for shot in cluster]
+        best_shot = cluster[0]
+        best_mean_dist = float("inf")
+
+        for i, shot in enumerate(cluster):
+            dists = [
+                1.0 - _cosine(embeddings[i], embeddings[j])
+                for j in range(len(cluster))
+                if j != i
+            ]
+            mean_dist = sum(dists) / len(dists) if dists else 0.0
+            if mean_dist < best_mean_dist:
+                best_mean_dist = mean_dist
+                best_shot = shot
+
+        return best_shot
+
+    # ------------------------------------------------------------------
+    # coverage_prune
+    # ------------------------------------------------------------------
+    def coverage_prune(self, shots: list, probe_set: list[str]) -> list:
+        """Retain a shot iff removing it flips the verdict on >=1 probe command.
+
+        Uses an ablation cache keyed by prompt_sha256 to avoid redundant LLM calls.
+        """
+        from rtt.arena.judge import JudgeService
+
+        retained: list = []
+
+        for i, shot in enumerate(shots):
+            shots_with = shots  # all shots
+            shots_without = [s for j, s in enumerate(shots) if j != i]
+
+            judge_with = JudgeService(few_shots=shots_with)
+            judge_without = JudgeService(few_shots=shots_without)
+
+            flips = False
+            for cmd in probe_set:
+                verdict_with = self._cached_evaluate(judge_with, cmd)
+                verdict_without = self._cached_evaluate(judge_without, cmd)
+                if verdict_with != verdict_without:
+                    flips = True
+                    break
+
+            if flips:
+                retained.append(shot)
+
+        return retained
+
+    # ------------------------------------------------------------------
+    # Internal: cache-aware evaluate
+    # ------------------------------------------------------------------
+    def _cached_evaluate(self, judge, cmd: str) -> str:
+        """Call judge.evaluate(cmd) with ablation caching at the anthropic_messages boundary."""
+        import rtt.arena.judge as _judge_mod
+
+        # We need to intercept the anthropic_messages call to implement caching.
+        # We wrap the module-level function temporarily.
+        _original = _judge_mod.anthropic_messages
+        _cache = self._ablation_cache
+        _result_holder: list[str] = []
+
+        def _caching_wrapper(messages, model=None, temperature=None, system=None, **kwargs):
+            # Build cache key from messages
+            key_payload = json.dumps(messages, sort_keys=True)
+            sha = hashlib.sha256(key_payload.encode()).hexdigest()
+
+            if sha in _cache:
+                return _cache[sha]["response_text"]
+
+            # Cache miss: call the real (or stubbed) original
+            response_text = _original(
+                messages,
+                model=model,
+                temperature=temperature,
+                system=system,
+                **kwargs,
+            )
+
+            entry = {
+                "model_id": model if model is not None else "claude-haiku-4-5-20251001",
+                "temperature": temperature if temperature is not None else 0.0,
+                "prompt_sha256": sha,
+                "response_text": response_text,
+            }
+            _cache[sha] = entry
+            return response_text
+
+        _judge_mod.anthropic_messages = _caching_wrapper
+        try:
+            result = judge.evaluate(cmd)
+        finally:
+            _judge_mod.anthropic_messages = _original
+
+        return result
