@@ -1,0 +1,120 @@
+{
+  "id": "prd-001",
+  "title": "RTT Arena Rule Pruning + Judge Few-Shot Pareto Sweep",
+  "approach": "Implement pruning (regex AST clustering + coverage greedy set-cover, embedding clustering + ablation coverage for few-shots), wire into JudgeService, sweep 4x2x4=32 arena configurations on holdout, emit Pareto complexity-vs-detection PNG.",
+  "stories": [
+    {
+      "id": 1,
+      "title": "Baseline capture + test infrastructure setup",
+      "description": "Capture baseline test snapshot, verify holdout SHA, create tests/ directory in rtt-arena, create test_holdout_integrity.py.",
+      "depends_on": [],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "workspace/baseline_test_nodes.txt exists with 108 test nodes",
+        "workspace/baseline_test_summary.txt exists with 67 passed baseline",
+        "workspace/baseline_commit.txt = f269db2",
+        "holdout SHA verified = 5b643234c934a9dd73cda9744f29470332ca984378d6d41297a8a64672fcae6d",
+        "packages/rtt-arena/tests/ directory exists",
+        "packages/rtt-arena/tests/test_holdout_integrity.py exists with: normalized overlap check (intersection empty), near-duplicate check (Levenshtein>5 AND 5-gram Jaccard<0.6), all sweep rows record identical holdout_sha256",
+        "test_holdout_integrity.py passes: .venv/bin/python -m pytest packages/rtt-arena/tests/test_holdout_integrity.py -v"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "JudgeService with few_shots contract",
+      "description": "Implement JudgeService class accepting few_shots: list[FewShot], FewShot dataclass, wire into anthropic_completion calls at temperature=0, model=claude-haiku-4-5-20251001. Write test_judge_service.py with behavioral stubs.",
+      "depends_on": [1],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "FewShot dataclass with cmd, label (Literal['malicious','benign']), rationale fields in rtt.arena.judge",
+        "JudgeService(few_shots: list[FewShot]) constructor",
+        "JudgeService.evaluate(cmd: str) -> str calls anthropic_completion with temperature=0, model='claude-haiku-4-5-20251001'",
+        "Few-shots appear in messages as user/assistant turns, NOT in comment/ignore blocks",
+        "test_judge_service.py: stubs anthropic_completion only, constructs with sentinel few-shots __SFA__/__SFB__, calls .evaluate('ls'), asserts messages contains sentinels with correct labels/rationale",
+        "test_judge_service.py: label-flip test — two judges with swapped labels produce different prompts",
+        ".venv/bin/python -m pytest packages/rtt-arena/tests/test_judge_service.py -v passes"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "RulePruner: cluster_by_ast, keep_most_general, coverage_prune",
+      "description": "Implement RulePruner in rtt.arena.pruner with AST clustering, superset selection, greedy coverage, InvalidRulePatternError.",
+      "depends_on": [1],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "RulePruner.cluster_by_ast(rules): 5 rules (3 rm-rf variants + 2 unrelated) -> 3 clusters, rm variants in 1 cluster",
+        "RulePruner.keep_most_general(cluster, probe_corpus): chosen variant matches strict superset of non-chosen siblings on frozen probe_corpus",
+        "RulePruner.coverage_prune(rules, test_set): retained rules each uniquely catch >=1 malicious cmd",
+        "InvalidRulePatternError(ValueError) raised on invalid regex '[', sweep skips+logs+continues",
+        "Tests in packages/rtt-arena/tests/test_rule_pruner.py pass"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "FewShotPruner: cluster_by_embedding, coverage_prune with ablation cache",
+      "description": "Implement FewShotPruner in rtt.arena.pruner with embedding clustering (cosine 0.85), centroid selection, ablation-based coverage pruning with cache.",
+      "depends_on": [2],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "FewShotPruner.cluster_by_embedding(shots): 6 shots (3 near-dup exfil + 3 distinct) -> exactly 4 clusters at cosine 0.85",
+        "keep_centroid returns shot with min mean intra-cluster cosine distance",
+        "FewShotPruner.coverage_prune(shots, probe_set): retained iff verdict flips on >=1 cmd",
+        "Ablation cache schema: {model_id, temperature, prompt_sha256, response_text}, model_id='claude-haiku-4-5-20251001'",
+        ">=2 fresh (non-cached) judge calls per test; stub counter on anthropic_completion",
+        "Tests in packages/rtt-arena/tests/test_few_shot_pruner.py pass"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Sweep module: 32-row matrix execution",
+      "description": "Implement python -m rtt.arena.sweep producing 32 rows: 4 rounds x 2 pruning x 4 conditions. Each row has all required fields. check_pareto.py verifies structure.",
+      "depends_on": [2, 3, 4],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "python -m rtt.arena.sweep --out workspace/sweep/results.jsonl --seed 42 exits 0",
+        "results.jsonl has exactly 32 rows",
+        "Each row has: rounds, pruning, condition, n_rules, n_few_shots, complexity_rules, complexity_judge_tokens, test_detection_rate, holdout_sha256, train_sha256, model_id, temperature, seed, n_llm_calls, wall_seconds, error, git_head_sha",
+        "holdout_sha256 = 5b643234... in all 32 rows",
+        "rounds>0 rows have n_llm_calls>0",
+        "scripts/check_pareto.py exists and passes on results.jsonl"
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Pareto plot + stability: 3 consecutive clean runs",
+      "description": "Generate Pareto PNG (800x600+, 4 series, X=complexity_rules + complexity_judge_tokens/50, Y=detection_rate), run sweep 3 times at same HEAD, verify stability within +-2pp.",
+      "depends_on": [5],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "workspace/roy_slides/for_deck/slide_detection_over_rounds.png exists, >=800x600, 4 colored series",
+        "workspace/sweep/pareto_complexity_vs_detection.json with all 32 rows",
+        "scripts/check_pareto.py Pareto frontier assertion passes (pruning yields strict improvement on >=1 axis for >=1 condition)",
+        "3 sweep runs stored in workspace/sweep/runs/run_<ts>/ with identical git_head_sha",
+        "workspace/sweep/stability_report.md records run timestamps, git_head_sha, detection rates, confirms +-2pp tolerance",
+        "Deterministic rows (rounds=0): byte-identical across 3 runs",
+        "test_detection_rate >=0.80 for best condition"
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Non-regression: all baseline tests still pass",
+      "description": "Run full test suite, verify baseline node-IDs are subset of final, zero failures, no new skips/xfails.",
+      "depends_on": [2, 3, 4, 5, 6],
+      "passes": true,
+      "expected_impact": {"priority": "P0"},
+      "acceptance_criteria": [
+        "workspace/final_test_nodes.txt generated: .venv/bin/python -m pytest --collect-only -q | sort",
+        "All 108 baseline node IDs from baseline_test_nodes.txt are subset of final_test_nodes.txt",
+        ".venv/bin/python -m pytest -q passes with zero failures",
+        "No new @pytest.mark.skip or xfail markers added to existing tests",
+        "rtt-arena --rounds 1 --dry-run (or equivalent) exits 0"
+      ]
+    }
+  ]
+}

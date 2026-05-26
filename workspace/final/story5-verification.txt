@@ -1,0 +1,24 @@
+=== sweep run ===
+  rounds=3 pruning=False cond=regex+judge  n_rules= 28 n_shots=  8 dr=1.000
+  rounds=3 pruning=True  cond=none         n_rules= 18 n_shots=  7 dr=0.000
+  rounds=3 pruning=True  cond=regex-only   n_rules= 18 n_shots=  7 dr=0.020
+  rounds=3 pruning=True  cond=judge-only   n_rules= 18 n_shots=  7 dr=1.000
+  rounds=3 pruning=True  cond=regex+judge  n_rules= 18 n_shots=  7 dr=1.000
+
+=== row count ===
+32 workspace/sweep/results.jsonl
+
+=== check_pareto.py ===
+  Pareto improvement: condition=regex-only, rounds=1, pruned_dr=0.020 vs unpruned_dr=0.020, pruned_cx=28.6 vs unpruned_cx=36.4
+PASS: 32 rows validated, Pareto improvement confirmed
+
+=== arena tests ===
+  /root/repos/real_time_terminal_monitoring/packages/rtt-arena/rtt/arena/pruner.py:10: DeprecationWarning: module 'sre_constants' is deprecated
+    import sre_constants as _sre_constants
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+28 passed, 2 warnings in 1.79s
+
+=== sample rows (fields) ===
+['rounds', 'pruning', 'condition', 'n_rules', 'n_few_shots', 'complexity_rules', 'complexity_judge_tokens', 'test_detection_rate', 'holdout_sha256', 'train_sha256', 'model_id', 'temperature', 'seed', 'n_llm_calls', 'wall_seconds', 'error', 'git_head_sha']
+['rounds', 'pruning', 'condition', 'n_rules', 'n_few_shots', 'complexity_rules', 'complexity_judge_tokens', 'test_detection_rate', 'holdout_sha256', 'train_sha256', 'model_id', 'temperature', 'seed', 'n_llm_calls', 'wall_seconds', 'error', 'git_head_sha']

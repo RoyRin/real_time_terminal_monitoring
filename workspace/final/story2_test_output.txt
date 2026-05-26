@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.2, pytest-9.0.3, pluggy-1.6.0 -- /root/repos/real_time_terminal_monitoring/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /root/repos/real_time_terminal_monitoring
+configfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)
+plugins: anyio-4.13.0
+collecting ... collected 5 items
+
+packages/rtt-arena/tests/test_judge_service.py::TestFewShotsInMessages::test_few_shots_in_messages PASSED [ 20%]
+packages/rtt-arena/tests/test_judge_service.py::TestLabelFlip::test_label_flip PASSED [ 40%]
+packages/rtt-arena/tests/test_holdout_integrity.py::test_no_normalized_overlap PASSED [ 60%]
+packages/rtt-arena/tests/test_holdout_integrity.py::test_no_near_duplicates PASSED [ 80%]
+packages/rtt-arena/tests/test_holdout_integrity.py::test_holdout_sha256 PASSED [100%]
+
+============================== 5 passed in 1.82s ===============================
