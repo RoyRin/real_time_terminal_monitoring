@@ -1,5 +1,0 @@
-tests/sink/test_validation_rejects_malformed.py::test_empty_lines_not_counted_as_malformed
-tests/sink/test_validation_rejects_malformed.py::test_all_malformed_returns_empty_iterator
-tests/sink/test_validation_rejects_malformed.py::test_truncated_line_skipped
-
-108 tests collected in 0.23s

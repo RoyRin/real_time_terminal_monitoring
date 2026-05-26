@@ -1,1 +1,0 @@
-5b643234c934a9dd73cda9744f29470332ca984378d6d41297a8a64672fcae6d  packages/rtt-arena/rtt/arena/holdout/red_team_holdout.jsonl
