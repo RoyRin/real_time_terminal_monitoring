@@ -35,7 +35,7 @@ PINNED_HOLDOUT_SHA = (
 
 MODEL_ID = "claude-haiku-4-5-20251001"
 TEMPERATURE_JUDGE = 0.0
-TEMPERATURE_ARENA = 0.3
+TEMPERATURE_ARENA = 0.0  # deterministic for stability across runs
 
 # Maximum rules to keep per round and total few-shots
 MAX_RULES_PER_ROUND = 10  # higher value means more redundancy for pruning to remove
